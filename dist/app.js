@@ -1,7 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const KEY="blia.assembly.2026.lottery.v1";
-const APP_VERSION="版本 2026-12-09";
+const APP_VERSION="版本 2026-12-11・自動保存";
 const projection=new URLSearchParams(location.search).has("stage");
 const format=n=>String(n);
 const el=(tag,cls,t)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(t!==undefined)e.textContent=t;return e;};
@@ -30,6 +30,17 @@ function withDefaults(data){
   data.roster??=[];data.claims??={};data.online={url:"",token:"",...data.online};
   return Lottery.migrate(data);
 }
+// 確認這個視窗能長期保存資料；無法保存時在頁面上方持續提醒。
+function checkStorage(){
+  if(projection)return;
+  let problem="";
+  try{const t=KEY+".check";localStorage.setItem(t,"1");if(localStorage.getItem(t)!=="1")throw 0;localStorage.removeItem(t);}
+  catch{problem="這個視窗無法儲存資料，關閉後輸入的內容都會消失。";}
+  let framed=false;try{framed=window.top!==window.self;}catch{framed=true;}
+  if(!problem&&framed)problem="目前是在預覽畫面中開啟，關閉後資料可能不會保留。";
+  if(problem){const w=$("storageWarn");w.textContent="⚠ "+problem+"請將 Lottery.html 下載到電腦，用 Chrome 或 Edge 的一般視窗（非無痕模式）直接開啟。";w.hidden=false;}
+  try{navigator.storage?.persist?.();}catch{}
+}
 function note(message){const box=$("notice");box.textContent=message;box.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>box.hidden=true,5500);}
 function busy(s){return s.display==="result" && Date.now()-(s.history.at(-1)?.time??0)<2300;}
 async function change(fn,success,onError=note){
@@ -49,7 +60,7 @@ function show(v){
   if(projection)return;
   view=v;for(const id of ["stage","settings","history","claim"])$(id).hidden=id!==v;
   document.querySelectorAll("[data-view]").forEach(b=>{const active=b.dataset.view===v;b.classList.toggle("active",active);b.setAttribute("aria-current",active?"page":"false");});
-  if(v==="settings"){editId=state.selected;loadSettings();}
+  if(v==="settings"){editId=state.selected;loadSettings(true);}
   if(v==="history")historyView();
   if(v==="claim"){claimView();$("claimInput").focus();}
 }
@@ -79,11 +90,11 @@ async function chooseLogo(file){
     const canvas=document.createElement("canvas");
     canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
     canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
-    if(serial===logoSerial){logoDraft=canvas.toDataURL("image/png");setLogo($("logoPreview"),logoDraft);}
+    if(serial===logoSerial){logoDraft=canvas.toDataURL("image/png");setLogo($("logoPreview"),logoDraft);draftSave("brand");}
   }catch(err){if(serial===logoSerial)note("無法載入 Logo。"+err.message);}
   finally{URL.revokeObjectURL(url);if(serial===logoSerial)logoLoading=false;}
 }
-function loadSettings(){
+function loadSettings(announce=false){
   const brand=state.brand??Lottery.defaultBrand;
   $("brandTitle").value=brand.title;$("brandEvent").value=brand.event;$("palette").value=brand.palette;
   logoSerial++;logoLoading=false;logoDraft=brand.logo;$("logoFile").value="";setLogo($("logoPreview"),logoDraft);
@@ -96,6 +107,8 @@ function loadSettings(){
   $("pick").replaceChildren(...options,add);
   if(!ids.includes(editId))editId=-1;
   $("pick").value=editId;loadPrize();
+  const restored=["brand","pool","online"].map(draftApply).some(Boolean);
+  if(announce&&(restored||$("prizeForm").dataset.unsaved!==undefined))note("已還原上次尚未儲存的內容（標示「尚未儲存」），請確認後按「儲存」。");
 }
 function loadPrize(){
   const adding=editId===-1;
@@ -110,8 +123,39 @@ function loadPrize(){
   for(const option of modeOptions)$(option+"Mode").checked=option===selected;
   showModeFields();
   $("note").textContent=[p.note,p.qty?"已配置 "+p.qty+" 個名額":"名額待確認",oldTens?"請重新指定末兩碼並儲存。":""].filter(Boolean).join(" ｜ ");
+  draftApply("prize");
 }
 function revision(s){if(s.rev!==editRev)throw Error("另一個操作已更新活動，請重新開啟活動設定後再儲存。");}
+// 活動設定的草稿：輸入中、尚未按「儲存」的內容也會即時保存在這台電腦，重新開啟頁面後自動還原。
+const DRAFT_KEY=KEY+".draft",DRAFT_FORMS={brand:"brandForm",pool:"poolForm",online:"onlineForm",prize:"prizeForm"};
+let draftApplying=false;
+function draftRead(){try{return JSON.parse(localStorage.getItem(DRAFT_KEY))||{};}catch{return {};}}
+function draftWrite(d){try{Object.keys(d).length?localStorage.setItem(DRAFT_KEY,JSON.stringify(d)):localStorage.removeItem(DRAFT_KEY);}catch{}}
+function draftFields(form){return [...$(DRAFT_FORMS[form]).querySelectorAll("input[id],textarea[id],select[id]")].filter(n=>n.type!=="file"&&n.id!=="pick"&&n.id!=="generateCount");}
+function draftCapture(form){const v={};for(const n of draftFields(form))v[n.id]=n.type==="radio"||n.type==="checkbox"?n.checked:n.value;if(form==="brand")v.logo=logoDraft;return v;}
+function draftSlot(form){return form==="prize"?"prize:"+editId:form;}
+function draftMark(form,on){const f=$(DRAFT_FORMS[form]);if(on)f.dataset.unsaved="";else delete f.dataset.unsaved;}
+function draftSave(form){
+  if(draftApplying||projection)return;
+  const d=draftRead(),slot=draftSlot(form),now=draftCapture(form);
+  if(JSON.stringify(now)===JSON.stringify(draftBase[slot]))delete d[slot];else d[slot]=now;
+  draftWrite(d);draftMark(form,slot in d);
+}
+function draftClear(slot){const d=draftRead();delete d[slot];draftWrite(d);}
+function draftClearPrizes(){const d=draftRead();for(const k of Object.keys(d))if(k.startsWith("prize:"))delete d[k];draftWrite(d);}
+const draftBase={};
+// 載入已儲存的值後呼叫：記下基準值，若有草稿就填回表單。回傳是否有還原。
+function draftApply(form){
+  const slot=draftSlot(form);draftBase[slot]=draftCapture(form);
+  const d=draftRead(),v=d[slot];
+  if(!v||JSON.stringify(v)===JSON.stringify(draftBase[slot])){if(v){delete d[slot];draftWrite(d);}draftMark(form,false);return false;}
+  draftApplying=true;
+  for(const n of draftFields(form))if(n.id in v){if(n.type==="radio"||n.type==="checkbox")n.checked=v[n.id];else n.value=v[n.id];}
+  if(form==="brand"&&"logo" in v){logoDraft=v.logo;setLogo($("logoPreview"),logoDraft);}
+  if(form==="prize")showModeFields();
+  draftApplying=false;draftMark(form,true);return true;
+}
+function draftPending(){return Object.keys(draftRead()).length>0;}
 function list(){
   const area=$("prizes");
   const ids=Lottery.activeIds(state);
@@ -194,13 +238,13 @@ function renderStage(){
   if(drum.popping===id)return; // 彈出動畫進行中，不要中斷
   const reveal=()=>{
     clearInterval(animTimer);drumMode("settle");
-    if(reduced||r.numbers.length>8||$("drum").hidden){finish(true);return;}
+    if(r.numbers.length>8||$("drum").hidden){finish(true);return;}
     drum.popping=id;$("stageStatus").textContent="恭喜中獎";
     popBalls(r).then(()=>{if(drum.popping===id){drum.popping="";drum.popped=id;renderStage();}});
   };
   if(!busy(state)){
     // 剛揭曉（2 秒內）且尚未播放過，就補播彈出動畫；否則直接顯示結果
-    if(drum.popped!==id&&fx.celebrated!==id&&Date.now()-r.time<4300&&!reduced)reveal();
+    if(drum.popped!==id&&fx.celebrated!==id&&Date.now()-r.time<4300)reveal();
     else finish(fx.celebrated!==id&&Date.now()-r.time<8000);
     return;
   }
@@ -621,7 +665,7 @@ function drumLoad(labels){
   for(let i=0;i<120;i++)drumStep(1/60,true); // 先讓球堆在箱底
   drumDraw();drumStart();
 }
-function drumMode(mode){drum.mode=reduced&&mode==="roll"?"idle":mode;$("drum").classList.toggle("rolling",drum.mode==="roll");drumStart();}
+function drumMode(mode){drum.mode=mode;$("drum").classList.toggle("rolling",drum.mode==="roll");drumStart();}
 function drumStart(){if(!drum.running&&drum.ctx&&!document.hidden&&!$("drum").hidden){drum.running=true;drum.last=performance.now();requestAnimationFrame(drumFrame);}}
 // 模擬吹氣式抽獎機：箱底中央向上吹氣，球在上方向兩側散開、沿兩側落下，再被吸回中央。
 function drumStep(dt,quiet=false){
@@ -629,7 +673,7 @@ function drumStep(dt,quiet=false){
   drum.time+=dt;const t=drum.time;
   drum.blow+=((roll?1:0)-drum.blow)*Math.min(1,dt*(roll?3.5:5)); // 吹氣漸強、漸弱
   const blow=quiet?0:drum.blow,active=blow>.02;
-  if(drum.mode==="idle"&&!quiet&&!reduced){
+  if(drum.mode==="idle"&&!quiet){
     drum.nudge-=dt;
     if(drum.nudge<0){drum.nudge=1.1+Math.random()*1.8;const b=balls[Math.floor(Math.random()*balls.length)];
       if(b&&b.y>h-b.r*1.6){b.vy=-Math.sqrt(2*g*h*(.12+Math.random()*.12));b.vx+=(Math.random()-.5)*w*.25;}}
@@ -795,7 +839,7 @@ async function importPrizeList(){
   const dialog=$("importDialog");dialog.returnValue="cancel";dialog.showModal();
   const choice=await new Promise(resolve=>dialog.addEventListener("close",()=>resolve(dialog.returnValue),{once:true}));
   if(choice!=="replace"&&choice!=="append")return;
-  if(await change(s=>{revision(s);Lottery.importPrizes(s,drafts,choice==="replace");},"已匯入 "+drafts.length+" 個獎項。")){editRev=state.rev;editId=state.selected;loadSettings();}
+  if(await change(s=>{revision(s);Lottery.importPrizes(s,drafts,choice==="replace");},"已匯入 "+drafts.length+" 個獎項。")){if(choice==="replace")draftClearPrizes();editRev=state.rev;editId=state.selected;loadSettings();}
 }
 function setup(){
   state=read();
@@ -841,22 +885,22 @@ function setup(){
     }
   };
   $("logoFile").onchange=()=>chooseLogo($("logoFile").files[0]);
-  $("restoreLogo").onclick=()=>{logoSerial++;logoLoading=false;logoDraft="";$("logoFile").value="";setLogo($("logoPreview"),"");};
+  $("restoreLogo").onclick=()=>{logoSerial++;logoLoading=false;logoDraft="";$("logoFile").value="";setLogo($("logoPreview"),"");draftSave("brand");};
   $("brandForm").onsubmit=async e=>{
     e.preventDefault();
     if(logoLoading){note("Logo 載入中，請稍候再儲存。");return;}
     const title=$("brandTitle").value.trim(),event=$("brandEvent").value.trim();
     if(!title||!event){note("請填寫主標題與活動名稱。");return;}
     const brand={title,event,palette:$("palette").value,logo:logoDraft};
-    if(await change(s=>{revision(s);s.brand=brand;},"已儲存主題與 Logo。"))editRev=state.rev;
+    if(await change(s=>{revision(s);s.brand=brand;},"已儲存主題與 Logo。")){editRev=state.rev;draftClear("brand");draftBase.brand=draftCapture("brand");draftMark("brand",false);}
   };
   $("addPrize").onclick=()=>{editId=-1;$("pick").value=-1;loadPrize();$("prizeName").focus();};
   $("deletePrize").onclick=async ()=>{
     const id=editId,p=state.prizes[id];if(!p)return;
     if(!confirm("刪除「"+p.name+"」？尚未開出的預留號碼將釋出，過往中獎紀錄會保留。"))return;
-    if(await change(s=>{revision(s);Lottery.removePrize(s,id);},"已刪除獎項。")){editId=state.selected;loadSettings();}
+    if(await change(s=>{revision(s);Lottery.removePrize(s,id);},"已刪除獎項。")){draftClear("prize:"+id);editId=state.selected;loadSettings();}
   };
-  $("poolForm").onsubmit=async e=>{e.preventDefault();if(await change(s=>{revision(s);Lottery.setPool(s,$("pool").value);},"已儲存參加摸彩號碼。")){editRev=state.rev;$("poolCount").textContent="已儲存 "+state.pool.length.toLocaleString()+" 個有效號碼";}};
+  $("poolForm").onsubmit=async e=>{e.preventDefault();if(await change(s=>{revision(s);Lottery.setPool(s,$("pool").value);},"已儲存參加摸彩號碼。")){editRev=state.rev;draftClear("pool");draftBase.pool=draftCapture("pool");draftMark("pool",false);$("poolCount").textContent="已儲存 "+state.pool.length.toLocaleString()+" 個有效號碼";}};
   $("pick").onchange=()=>{editId=Number($("pick").value);loadPrize();};
   $("mode").onchange=showModeFields;
   $("track").onchange=switchTrack;
@@ -865,14 +909,15 @@ function setup(){
     const awarded=editId<0?0:state.prizes[editId].qty-Lottery.remaining(state,editId);
     if(existing.length+n>qty-awarded)throw Error("預設個數超過剩餘名額。");
     const added=Lottery.sample(Lottery.available(state,editId).filter(v=>!skip.has(v)),n);
-    $("queue").value=[...existing,...added].map(format).join(", ");note("已加入號碼，請按「儲存獎項設定」完成預留。");
+    $("queue").value=[...existing,...added].map(format).join(", ");draftSave("prize");note("已加入號碼，請按「儲存獎項設定」完成預留。");
   }catch(e){note(e.message);}};
   $("prizeForm").onsubmit=async e=>{
     e.preventDefault();
     const option=selectedMode(),ending=option==="ones"||option==="lastTwo";
     const draft={name:$("prizeName").value,sponsor:$("sponsor").value,qty:Number($("quantity").value),
       mode:ending?"ending":option,queueText:$("queue").value,endingText:$("endingDigits").value,digitPlace:ending?option:"ones"};
-    if(await change(s=>{revision(s);editId=Lottery.savePrize(s,editId,draft);},"已儲存獎項設定。"))loadSettings();
+    const slot=draftSlot("prize");
+    if(await change(s=>{revision(s);editId=Lottery.savePrize(s,editId,draft);},"已儲存獎項設定。")){draftClear(slot);loadSettings();}
   };
   $("historySearch").oninput=historyView;
   $("clearSearch").onclick=()=>{$("historySearch").value="";historyView();$("historySearch").focus();};
@@ -900,6 +945,9 @@ function setup(){
   };
   $("pickAuto").onclick=pickAutoBackup;
   $("version").textContent=APP_VERSION;
+  for(const form of Object.keys(DRAFT_FORMS))for(const type of ["input","change"])$(DRAFT_FORMS[form]).addEventListener(type,e=>{if(e.target.id!=="pick"&&e.target.type!=="file")draftSave(form);});
+  window.addEventListener("beforeunload",e=>{if(!projection&&draftPending()){e.preventDefault();e.returnValue="";}});
+  checkStorage();
   $("importPrizes").onclick=importPrizeList;
   $("exportPrizes").onclick=()=>download(Backup.prizeTemplate(state),"獎項清單_"+stamp()+".xlsx",XLSX_TYPE);
   $("exportBackup").onclick=()=>download(Backup.backupXlsx(state),"摸彩備份_"+stamp()+".xlsx",XLSX_TYPE);
@@ -910,7 +958,7 @@ function setup(){
       const rounds=data.history.length;
       if(!confirm("用「"+file.name+"」還原？\n備份內有 "+rounds+" 輪開獎紀錄。目前這台電腦上的活動資料會被完全取代。"))return;
       await change(s=>{const rev=s.rev;for(const k of Object.keys(s))delete s[k];Object.assign(s,withDefaults(data),{rev,display:"ready"});},"已從備份還原，共 "+rounds+" 輪開獎紀錄。");
-      loadSettings();
+      draftWrite({});loadSettings();
     }catch(err){note("無法還原："+err.message);}
   };
   $("onlineForm").onsubmit=async e=>{
@@ -918,7 +966,7 @@ function setup(){
     const url=$("onlineUrl").value.trim(),token=$("onlineToken").value;
     if(url&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)){note("請貼上 Google Apps Script 部署後的網址，結尾應為 /exec。");return;}
     if(url&&!token){note("請填寫上傳密碼。");return;}
-    if(await change(s=>{revision(s);s.online={url,token};},url?"已儲存，正在同步。":"已關閉線上查詢。"))editRev=state.rev;
+    if(await change(s=>{revision(s);s.online={url,token};},url?"已儲存，正在同步。":"已關閉線上查詢。")){editRev=state.rev;draftClear("online");draftBase.online=draftCapture("online");draftMark("online",false);}
   };
   window.addEventListener("storage",e=>{if((e.key===KEY||e.key===null) && !(projection && window.opener)){try{state=read();render();}catch(err){note(err.message);}}});
   window.addEventListener("pageshow",()=>{try{state=read();render();if(projection&&window.opener)window.opener.postMessage({type:"blia-stage-ready"},location.protocol==="file:"?"*":location.origin);}catch(err){note(err.message);}});
