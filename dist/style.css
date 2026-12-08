@@ -169,3 +169,10 @@ body:not(.projecting){background:radial-gradient(1200px 500px at 50% -120px,#f6e
 .pop-ball span{display:grid;place-items:center;width:74%;height:46%;border-radius:999px;background:#fffaf0;color:#5e1830;
   font:700 calc(1em) Georgia,serif;letter-spacing:.02em;box-shadow:inset 0 1px 3px rgba(120,70,20,.35)}
 .drum{overflow:visible}
+
+/* 資料保存：尚未儲存的標示與無法保存的警告 */
+.paper[data-unsaved]{border-color:#d9a441;box-shadow:0 0 0 2px #f3dca6}
+.paper[data-unsaved] h2:after{content:"尚未儲存";margin-left:10px;padding:2px 9px;border-radius:20px;background:#fff1cf;color:#8a5a00;font:600 13px/1.6 system-ui,sans-serif;letter-spacing:0;vertical-align:middle}
+.storage-warn{position:sticky;top:0;z-index:20;margin:0;padding:12px 20px;background:#8a1f2b;color:#fff;font-size:16px;line-height:1.6;text-align:center}
+.storage-warn[hidden]{display:none}
+.projecting .storage-warn{display:none}
