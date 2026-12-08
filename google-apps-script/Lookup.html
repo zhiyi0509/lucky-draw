@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;background:#faf8f2;color:#332925}
+  header{background:#79253e;color:#fbe7c4;text-align:center;padding:22px 16px}
+  header h1{margin:0;font-size:30px;letter-spacing:.08em}
+  header p{margin:6px 0 0;font-size:18px}
+  main{max-width:520px;margin:0 auto;padding:26px 18px 40px}
+  label{display:block;font-size:24px;font-weight:700;margin-bottom:12px}
+  input{width:100%;font-size:44px;padding:14px;text-align:center;letter-spacing:.12em;border:3px solid #b8a68e;border-radius:12px;background:#fff}
+  input:focus{outline:4px solid #e2b56b;border-color:#79253e}
+  button{width:100%;margin-top:18px;font-size:30px;font-weight:700;padding:18px;border:0;border-radius:12px;background:#79253e;color:#fff;letter-spacing:.2em}
+  button:disabled{opacity:.6}
+  #result{margin-top:26px;padding:24px 18px;border-radius:14px;text-align:center;font-size:24px;line-height:1.6;display:none}
+  #result.win{display:block;background:#fff4dc;border:3px solid #d9a441}
+  #result.none{display:block;background:#f1ede6;border:3px solid #d8cfc2}
+  #result.err{display:block;background:#fdecec;border:3px solid #d9534f}
+  .num{font-size:40px;font-weight:700;color:#79253e;letter-spacing:.08em}
+  .big{font-size:34px;font-weight:700;color:#79253e;margin-top:6px}
+  .hint{font-size:20px;color:#6d625a;margin-top:10px}
+  .tip{font-size:18px;color:#6d625a;margin:10px 0 0;text-align:center}
+  input{text-transform:uppercase}
+</style>
+</head>
+<body>
+<header><h1>中獎查詢</h1><p><?= title ?></p></header>
+<main>
+  <form id="f">
+    <label for="n">請輸入完整的會議編號</label>
+    <input id="n" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="20" placeholder="例如 <?= sample ?>">
+    <p class="tip">請照摸彩券上的編號輸入，例如 <?= sample ?></p>
+    <button id="b">查　詢</button>
+  </form>
+  <div id="result" role="status" aria-live="polite"></div>
+</main>
+<script>
+  const form=document.getElementById("f"),input=document.getElementById("n"),btn=document.getElementById("b"),out=document.getElementById("result");
+  function show(cls,html){out.className=cls;out.innerHTML=html;}
+  function esc(t){return String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+  form.addEventListener("submit",e=>{
+    e.preventDefault();
+    btn.disabled=true;btn.textContent="查詢中…";
+    google.script.run.withSuccessHandler(r=>{
+      btn.disabled=false;btn.textContent="查　詢";
+      if(r.error)return show("err",esc(r.error));
+      if(r.prize)show("win",'<div>會議編號</div><div class="num">'+esc(r.number)+'</div><div>🎉 恭喜中獎！</div><div class="big">'+esc(r.prize)+'</div><div class="hint">請核對會議編號，攜帶摸彩券到兌獎區領獎</div>');
+      else show("none",'<div>會議編號</div><div class="num">'+esc(r.number)+'</div><div>目前尚未中獎</div><div class="hint">抽獎持續進行中，請稍後再查詢</div>');
+    }).withFailureHandler(()=>{
+      btn.disabled=false;btn.textContent="查　詢";
+      show("err","網路忙碌，請稍後再試一次");
+    }).lookup(input.value);
+  });
+</script>
+</body>
+</html>

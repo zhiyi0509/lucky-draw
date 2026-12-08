@@ -21,24 +21,55 @@ const Lottery = (() => {
   const defaultBrand={title:"國際佛光會中華總會",event:"2026 會員大會",logo:"",palette:"plum"};
   function initial() {
     return {brand:{...defaultBrand},version:1, rev:0, poolText:"", pool:[], selected:0, batch:1, history:[], display:"ready",
+      roster:[], claims:{}, online:{url:"",token:""},
       prizes:catalog.map(([sponsor,name,qty,unit,note]) => ({sponsor,name,qty,unit,note,mode:"live",queue:[]}))};
   }
   function requireValue(ok, msg) { if (!ok) throw Error(msg); }
-  function parseNumbers(text) {
-    const tokens=text.normalize("NFKC").trim().split(/[\s,、，;；]+/u).filter(Boolean);
-    const seen=new Set();
-    for (const token of tokens) {
-      const m=/^(\d{1,6})(?:[-~～–](\d{1,6}))?$/.exec(token);
-      requireValue(m,"請使用數字、逗號或連續區間，例如 1-300, 305。");
-      const start=Number(m[1]), end=Number(m[2] ?? m[1]);
-      requireValue(start>0 && end>=start,"號碼須為 1 至 999999，區間結尾須大於或等於起點。");
-      requireValue(seen.size+end-start+1<=100000,"單場最多可設定 100,000 個號碼。");
-      for(let n=start;n<=end;n++){requireValue(!seen.has(n),"號碼重複："+n);seen.add(n);}
-    }
-    return [...seen];
+  // 會議編號＝英文字母開頭（可省略）＋數字，例如 TW00001、MY12、0027。
+  // 同一開頭、數值相同的編號視為同一張券（TW27 與 TW00027 相同）。
+  function parseCode(text) {
+    const m=/^([A-Z]*)(\d{1,9})$/.exec(String(text??"").normalize("NFKC").trim().toUpperCase());
+    return m?{prefix:m[1],digits:m[2],value:Number(m[2])}:null;
   }
+  function key(code) {const c=parseCode(code);return c?c.prefix+":"+c.value:"";}
+  function tail(code) {return parseCode(code)?.value??NaN;}
+  function parseNumbers(text) {
+    const tokens=String(text).normalize("NFKC").trim().toUpperCase().split(/[\s,、，;；]+/u).filter(Boolean);
+    const codes=[],seen=new Map();
+    const add=code=>{const k=key(code);requireValue(!seen.has(k),"號碼重複："+(seen.get(k)===code?code:seen.get(k)+" 與 "+code));seen.set(k,code);codes.push(code);};
+    for (const token of tokens) {
+      const m=/^([A-Z]*)(\d{1,9})(?:[-~～–]([A-Z]*)(\d{1,9}))?$/.exec(token);
+      requireValue(m,"請使用會議編號、逗號或連續區間，例如 TW00001-TW00300, TW00305。");
+      const prefix=m[1],start=Number(m[2]);
+      requireValue(start>0,"號碼須大於 0："+token);
+      if(m[4]===undefined){add(prefix+m[2]);continue;}
+      requireValue(!m[3]||m[3]===prefix,"區間的起點與結尾須為相同開頭："+token);
+      const end=Number(m[4]),width=m[2].length;
+      requireValue(end>=start,"區間結尾須大於或等於起點："+token);
+      requireValue(codes.length+end-start+1<=100000,"單場最多可設定 100,000 個號碼。");
+      for(let n=start;n<=end;n++)add(prefix+String(n).padStart(width,"0"));
+    }
+    requireValue(codes.length<=100000,"單場最多可設定 100,000 個號碼。");
+    return codes;
+  }
+  // 把輸入（可只打數字）對應到清單中的正式編號。找不到回傳 null；只打數字但有多種開頭符合時要求輸入完整編號。
+  function resolve(list,text) {
+    const c=parseCode(text);
+    requireValue(c,"請輸入會議編號，例如 TW00027 或 27。");
+    const hits=list.filter(code=>{const d=parseCode(code);return d&&d.value===c.value&&(c.prefix?d.prefix===c.prefix:true);});
+    const unique=[...new Set(hits)];
+    requireValue(unique.length<=1,"有多個編號符合「"+String(text).trim()+"」："+unique.slice(0,5).join("、")+"，請輸入完整會議編號。");
+    return unique[0]??null;
+  }
+  function canonical(s,codes) {
+    const byKey=new Map(s.pool.map(c=>[key(c),c]));
+    return codes.map(c=>byKey.get(key(c))??c);
+  }
+  // 作廢的號碼仍留在紀錄中，因此整場不能再中獎，但不佔用獎項名額。
   function used(s) {return new Set(s.history.flatMap(r=>r.numbers));}
-  function remaining(s,id) {return s.prizes[id].qty - s.history.filter(r=>r.id===id).reduce((a,r)=>a+r.numbers.length,0);}
+  function voidedIn(r) {return r.voided??[];}
+  function awardedIn(r) {const v=voidedIn(r);return r.numbers.length-v.length;}
+  function remaining(s,id) {return s.prizes[id].qty - s.history.filter(r=>r.id===id).reduce((a,r)=>a+awardedIn(r),0);}
   function available(s,except=-1) {
     const excluded=used(s);
     s.prizes.forEach((p,i)=>{if(i!==except)p.queue.forEach(n=>excluded.add(n));});
@@ -74,7 +105,7 @@ const Lottery = (() => {
     const p=s.prizes[id], awarded=p.qty-remaining(s,id);
     requireValue(draft.name.trim() && draft.sponsor.trim(),"請填寫獎品及贊助者名稱。");
     requireValue(Number.isSafeInteger(draft.qty)&&draft.qty>=awarded&&draft.qty>=0&&draft.qty<=100000,"請確認總名額，不能少於已抽出的名額。");
-    const queue=draft.mode==="preset"?parseNumbers(draft.queueText):[];
+    const queue=draft.mode==="preset"?canonical(s,parseNumbers(draft.queueText)):[];
     requireValue(queue.length<=draft.qty-awarded,"預設號碼數量超過剩餘獎項名額。");
     const free=new Set(available(s,id));
     requireValue(queue.every(n=>free.has(n)),"預設號碼須在有效號碼池內，且不能已中獎或被其他獎項預留。");
@@ -104,12 +135,13 @@ const Lottery = (() => {
         const endings=new Set(p.endings);
         requireValue(p.digitPlace!=="tens","此獎項先前使用十位數規則。請到活動設定填寫要比對的末兩碼，再儲存獎項。");
         const modulus=p.digitPlace==="lastTwo"?100:10;
-        candidates=candidates.filter(n=>endings.has(n%modulus));
+        candidates=candidates.filter(n=>endings.has(tail(n)%modulus));
         requireValue(candidates.length>=count,"符合尾數規則且可抽的號碼剩 "+candidates.length+" 個，本輪需要 "+count+" 個。請調整名額或尾數。");
       }
       numbers=sample(candidates,count);
     }
     const r={id,name:p.name,sponsor:p.sponsor,mode:p.mode,numbers,time:now,round:s.history.length+1};
+    if(s.redrawOf)r.replaces=s.redrawOf;
     if(p.mode==="ending"){
       r.endings=[...p.endings];
       r.digitPlace=p.digitPlace??"ones";
@@ -154,7 +186,74 @@ const Lottery = (() => {
     s.display=next.display;
     return result;
   }
+  // 找出某張券目前有效的中獎紀錄；作廢的券回傳 {voided:true}。
+  function lookup(s,ticket) {
+    for(const r of s.history){
+      if(!r.numbers.includes(ticket))continue;
+      return voidedIn(r).includes(ticket)?{round:r,voided:true}:{round:r,voided:false};
+    }
+    return null;
+  }
+  function winners(s) {
+    return s.history.flatMap(r=>r.numbers.filter(n=>!voidedIn(r).includes(n)).map(n=>({number:n,round:r})));
+  }
+  // 中獎人未到場：作廢該號碼並立即補抽同一獎項。預設號碼獎項須由工作人員指定補上的號碼。
+  function voidAndRedraw(s,ticket,replacement,now=Date.now()) {
+    const hit=lookup(s,ticket);
+    requireValue(hit,"此號碼沒有中獎紀錄。");
+    requireValue(!hit.voided,"此號碼已作廢。");
+    requireValue(!(s.claims??{})[ticket],"此號碼已領獎，不能作廢。請先取消領取。");
+    const r=hit.round,id=r.id,p=s.prizes[id];
+    requireValue(p && !p.deleted,"此獎項已刪除，無法補抽。");
+    let pick=null;
+    if(p.mode==="preset"){
+      const picks=canonical(s,parseNumbers(String(replacement??"")));
+      requireValue(picks.length===1,"請輸入一個補上的號碼。");
+      requireValue(new Set(available(s,id)).has(picks[0]),"補上的號碼須在號碼池內，且未中獎、未作廢、未被其他獎項預留。");
+      pick=picks[0];
+    }
+    // 以副本試抽，失敗時原資料完全不變。
+    const history=s.history.map(h=>h===r?{...h,voided:[...voidedIn(h),ticket]}:h);
+    const prizes=s.prizes.map((q,i)=>i===id&&pick!==null?{...q,queue:[pick]}:q);
+    const temp={...s,history,prizes,selected:id,batch:1,redrawOf:ticket};
+    const result=draw(temp,now);
+    if(pick!==null)p.queue=p.queue.filter(q=>q!==pick);
+    s.history=history;s.selected=id;s.batch=1;s.display=temp.display;
+    return result;
+  }
+  function claim(s,ticket,now=Date.now()) {
+    const hit=lookup(s,ticket);
+    requireValue(hit && !hit.voided,"此號碼沒有有效的中獎紀錄。");
+    s.claims=s.claims??{};
+    requireValue(!s.claims[ticket],"此號碼已領取過獎品。");
+    s.claims[ticket]=now;
+  }
+  function unclaim(s,ticket) {
+    requireValue((s.claims??{})[ticket],"此號碼尚未領取。");
+    delete s.claims[ticket];
+  }
+  function setRoster(s,people) {
+    const seen=new Set();
+    for(const p of people){
+      requireValue(parseCode(p.number)&&tail(p.number)>0,"名單中有無效的會議編號："+p.number);
+      requireValue(!seen.has(key(p.number)),"名單中的會議編號重複："+p.number);
+      seen.add(key(p.number));
+    }
+    s.roster=people.map(({number,name,district,branch})=>({number:canonical(s,[String(number).toUpperCase()])[0],name,district,branch}));
+  }
+  function person(s,code) {const k=key(code);return (s.roster??[]).find(p=>key(p.number)===k)??null;}
+  // 舊版資料以純數字儲存，轉為字串編號。
+  function migrate(s) {
+    if(!s.pool.some(n=>typeof n==="number"))return s;
+    const str=n=>typeof n==="number"?String(n):n;
+    s.pool=s.pool.map(str);
+    s.history.forEach(r=>{r.numbers=r.numbers.map(str);if(r.voided)r.voided=r.voided.map(str);if(r.replaces!==undefined)r.replaces=str(r.replaces);});
+    s.prizes.forEach(p=>p.queue=(p.queue??[]).map(str));
+    (s.roster??[]).forEach(p=>p.number=str(p.number));
+    return s;
+  }
   return {defaultBrand,initial,parseNumbers,remaining,available,sample,setPool,configure,draw,
-    activeIds,savePrize,removePrize,drawRound};
+    activeIds,savePrize,removePrize,drawRound,lookup,winners,voidAndRedraw,claim,unclaim,setRoster,awardedIn,
+    parseCode,key,resolve,person,migrate};
 })();
 if (typeof module!=="undefined") module.exports=Lottery;
