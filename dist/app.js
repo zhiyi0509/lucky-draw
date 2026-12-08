@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const KEY="blia.assembly.2026.lottery.v1";
 const projection=new URLSearchParams(location.search).has("stage");
-const format=n=>String(n).padStart(4,"0");
+const format=n=>String(n);
 const el=(tag,cls,t)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(t!==undefined)e.textContent=t;return e;};
 let state,view="stage",editId=0,editRev=0,noticeTimer,animTimer,pending=false;
 let music=null,projector=null;
@@ -27,7 +27,7 @@ function read(){
 function withDefaults(data){
   data.brand={...Lottery.defaultBrand,...data.brand};
   data.roster??=[];data.claims??={};data.online={url:"",token:"",...data.online};
-  return data;
+  return Lottery.migrate(data);
 }
 function note(message){const box=$("notice");box.textContent=message;box.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>box.hidden=true,5500);}
 function busy(s){return s.display==="result" && Date.now()-(s.history.at(-1)?.time??0)<2300;}
@@ -176,7 +176,7 @@ function renderStage(){
   if(!busy(state)){finish();return;}
   if(music)playDrawCue(r);
   $("draw").disabled=true;$("stageStatus").textContent="祝福揭曉中";
-  const tick=()=>{if(!busy(state)){finish();return;}tickets(reduced?"✦✦✦✦":String(Math.floor(Math.random()*10000)).padStart(4,"0"));};
+  const tick=()=>{if(!busy(state)){finish();return;}tickets(reduced?"✦✦✦✦":r.numbers[0].replace(/\d/g,()=>String(Math.floor(Math.random()*10))));};
   tick();animTimer=setInterval(tick,reduced?300:95);
 }
 const modeOptions=["live","preset","ones","lastTwo"];
@@ -200,11 +200,12 @@ function modeLabel(round){
   return round.mode==="preset"?"後台預設":"現場隨機";
 }
 function historyView(){
-  const query=$("historySearch").value.normalize("NFKC").trim();
+  const query=$("historySearch").value.normalize("NFKC").trim().toUpperCase();
   const searching=query.length>0;
-  const valid=/^\d{1,6}$/.test(query)&&Number(query)>0;
-  const ticket=Number(query);
   const rounds=state.history;
+  const found=searching?findCode(query,rounds.flatMap(r=>r.numbers)):{};
+  const valid=searching&&!found.error;
+  const ticket=found.code??query;
   let shown=rounds;
   if(searching)shown=valid?rounds.filter(r=>r.numbers.includes(ticket)||r.replaces===ticket):[];
   let summary;
@@ -212,7 +213,7 @@ function historyView(){
     const total=Lottery.winners(state).length,voided=rounds.reduce((a,r)=>a+(r.voided?.length??0),0);
     summary=rounds.length?"已完成 "+rounds.length+" 輪，共 "+total+" 個有效中獎號碼"+(voided?"，另有 "+voided+" 個已作廢":"")+"。":"尚無中獎紀錄。";
   }else if(!valid){
-    summary="請輸入 1 至 999999 的完整券號。";
+    summary=found.error;
   }else{
     summary=shown.length?"查到 "+format(ticket)+" 的中獎紀錄。":"目前沒有 "+format(ticket)+" 的中獎紀錄。";
   }
@@ -241,9 +242,9 @@ function historyView(){
     $("rows").prepend(b);
   }
 }
-function ticketOf(text){
-  const t=String(text).normalize("NFKC").trim();
-  return /^\d{1,6}$/.test(t)&&Number(t)>0?Number(t):null;
+// 把輸入對應到清單中的正式編號：{code} 或 {error}；找不到時 code 為 null。
+function findCode(text,list){
+  try{return {code:Lottery.resolve(list,text)};}catch(e){return {code:null,error:e.message};}
 }
 async function voidTicket(ticket){
   const hit=Lottery.lookup(state,ticket);
@@ -254,19 +255,21 @@ async function voidTicket(ticket){
   let replacement="";
   if(p?.mode==="preset"){
     const next=p.queue[0];
-    replacement=prompt("「"+p.name+"」是後台預設號碼獎項，請輸入補上的號碼：",next?format(next):"");
+    replacement=prompt("「"+p.name+"」是後台預設號碼獎項，請輸入補上的會議編號：",next?format(next):"");
     if(replacement===null)return false;
   }
   let result;
   return change(s=>{result=Lottery.voidAndRedraw(s,ticket,replacement);},()=>"已作廢 "+format(ticket)+"，補抽結果："+result.numbers.map(format).join("、"));
 }
 function claimView(){
-  const input=$("claimInput").value,ticket=ticketOf(input),box=$("claimResult");
+  const input=$("claimInput").value,box=$("claimResult");
   const winners=Lottery.winners(state),claimed=winners.filter(w=>state.claims[w.number]).length;
   $("claimStats").textContent="已領取 "+claimed+" / 有效中獎 "+winners.length+" 份"+(state.roster.length?"":"　·　尚未匯入參加名單");
   if(!input.trim()){box.replaceChildren();return;}
-  if(ticket===null){box.replaceChildren(el("p","","請輸入 1 至 999999 的券號。"));return;}
-  const person=state.roster.find(p=>p.number===ticket),hit=Lottery.lookup(state,ticket),claimedAt=state.claims[ticket];
+  const found=findCode(input,[...new Set([...state.pool,...state.roster.map(p=>p.number)])]);
+  if(found.error){box.replaceChildren(el("p","",found.error));return;}
+  const ticket=found.code??input.normalize("NFKC").trim().toUpperCase();
+  const person=Lottery.person(state,ticket),hit=found.code?Lottery.lookup(state,ticket):null,claimedAt=state.claims[ticket];
   const card=el("div","claim-card");
   card.append(el("div","claim-number",format(ticket)));
   const who=el("div","claim-person",person?person.name||"（未填姓名）":state.roster.length?"名單中查無此號碼":"");
@@ -638,8 +641,12 @@ function setup(){
   $("export").onclick=exportCsv;
   $("reset").onclick=()=>{const rev=state.rev;if(prompt("確定清除全部中獎紀錄、領獎登記與預設號碼？請輸入「清除彩排」確認。")==="清除彩排")change(s=>{if(s.rev!==rev)throw Error("活動已更新，請重新確認再清除。");s.history=[];s.claims={};s.prizes.forEach(p=>p.queue=[]);s.display="ready";s.batch=1;},"已清除彩排紀錄、領獎登記與預設號碼。");};
   $("voidForm").onsubmit=async e=>{
-    e.preventDefault();const ticket=ticketOf($("voidInput").value);
-    if(ticket===null){note("請輸入要作廢的券號。");return;}
+    e.preventDefault();
+    if(!$("voidInput").value.trim()){note("請輸入要作廢的會議編號。");return;}
+    const found=findCode($("voidInput").value,state.history.flatMap(r=>r.numbers));
+    if(found.error){note(found.error);return;}
+    if(!found.code){note("查無 "+$("voidInput").value.trim().toUpperCase()+" 的中獎紀錄。");return;}
+    const ticket=found.code;
     if(await voidTicket(ticket))$("voidInput").value="";
   };
   $("claimForm").onsubmit=e=>{e.preventDefault();claimView();$("claimInput").select();};

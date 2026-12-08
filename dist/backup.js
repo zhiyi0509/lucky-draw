@@ -4,7 +4,7 @@ const Backup = (() => {
   const L=typeof Lottery!=="undefined"?Lottery:require("./lottery.js");
   const RESTORE_SHEET="系統還原資料";
   const enc=new TextEncoder();
-  const pad4=n=>String(n).padStart(4,"0");
+  const pad4=n=>String(n);
 
   // ---- ZIP（.xlsx 本質是 ZIP 壓縮檔） ----
   const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
@@ -154,23 +154,24 @@ const Backup = (() => {
   }
 
   // ---- 參加名單 ----
-  const headerRules=[["number",/號碼|券號|編號/,"抽獎號碼"],["name",/姓名|名字/,"姓名"],["district",/督導/,"督導區"],["branch",/分會/,"分會"]];
+  const headerRules=[["number",/號碼|券號|編號/,"會議編號"],["name",/姓名|名字/,"姓名"],["district",/督導/,"督導區"],["branch",/分會/,"分會"]];
   function rosterFromRows(rows){
     const norm=v=>String(v??"").normalize("NFKC").trim();
     const headerAt=rows.findIndex(r=>r.some(v=>/號碼|券號|編號/.test(norm(v))));
-    if(headerAt<0)throw Error("找不到「抽獎號碼」欄位。第一列請填欄位名稱：抽獎號碼、姓名、督導區、分會。");
+    if(headerAt<0)throw Error("找不到「會議編號」欄位。第一列請填欄位名稱：會議編號、姓名、督導區、分會。");
     const header=rows[headerAt].map(norm),col={};
     for(const [key,rule] of headerRules)col[key]=header.findIndex(h=>rule.test(h));
     const missing=headerRules.filter(([key])=>col[key]<0).map(h=>h[2]);
     if(missing.length)throw Error("名單缺少欄位："+missing.join("、")+"。");
     const people=[],seen=new Map();
     rows.slice(headerAt+1).forEach((r,i)=>{
-      const line=headerAt+i+2,raw=norm(r[col.number]);
+      const line=headerAt+i+2,raw=norm(r[col.number]).toUpperCase();
       if(!r.some(v=>norm(v)))return;
-      if(!/^\d{1,6}$/.test(raw)||Number(raw)<1)throw Error("第 "+line+" 列的抽獎號碼「"+raw+"」無效，請填 1 至 999999。");
-      const number=Number(raw);
-      if(seen.has(number))throw Error("抽獎號碼 "+pad4(number)+" 重複（第 "+seen.get(number)+" 列與第 "+line+" 列）。");
-      seen.set(number,line);
+      const code=L.parseCode(raw);
+      if(!code||code.value<1)throw Error("第 "+line+" 列的會議編號「"+raw+"」無效，例如 TW00027。");
+      const number=raw,k=L.key(raw);
+      if(seen.has(k))throw Error("會議編號 "+raw+" 重複（第 "+seen.get(k)[0]+" 列與第 "+line+" 列）。");
+      seen.set(k,[line]);
       people.push({number,name:norm(r[col.name]),district:norm(r[col.district]),branch:norm(r[col.branch])});
     });
     if(!people.length)throw Error("名單中沒有資料。");
@@ -191,11 +192,11 @@ const Backup = (() => {
     }
     return r.mode==="preset"?"後台預設":"現場隨機";
   }
-  function personMap(s){return new Map((s.roster??[]).map(p=>[p.number,p]));}
+  function personMap(s){return new Map((s.roster??[]).map(p=>[L.key(p.number),p]));}
   function winnerRows(s){
-    const people=personMap(s),claims=s.claims??{},rows=[["輪次","獎品","贊助者","摸彩券號碼","姓名","督導區","分會","狀態","領取時間","抽法","開獎時間（臺北）"]];
+    const people=personMap(s),claims=s.claims??{},rows=[["輪次","獎品","贊助者","會議編號","姓名","督導區","分會","狀態","領取時間","抽法","開獎時間（臺北）"]];
     for(const r of s.history)for(const n of r.numbers){
-      const p=people.get(n)??{},voided=(r.voided??[]).includes(n);
+      const p=people.get(L.key(n))??{},voided=(r.voided??[]).includes(n);
       rows.push([r.round,r.name,r.sponsor,pad4(n),p.name??"",p.district??"",p.branch??"",
         voided?"已作廢":claims[n]?"已領取":"未領取",claims[n]?timeText(claims[n]):"",
         modeLabel(r)+(r.replaces?"（補抽，取代 "+pad4(r.replaces)+"）":""),timeText(r.time)]);
@@ -204,9 +205,9 @@ const Backup = (() => {
   }
   function branchRows(s){
     const people=personMap(s),claims=s.claims??{};
-    const list=L.winners(s).map(({number,round})=>{const p=people.get(number)??{};return {number,round,...p};});
-    list.sort((a,b)=>(a.district??"").localeCompare(b.district??"","zh-Hant")||(a.branch??"").localeCompare(b.branch??"","zh-Hant")||a.number-b.number);
-    return [["督導區","分會","摸彩券號碼","姓名","獎品","贊助者","輪次","狀態"],
+    const list=L.winners(s).map(({number,round})=>{const p=people.get(L.key(number))??{};return {...p,number,round};});
+    list.sort((a,b)=>(a.district??"").localeCompare(b.district??"","zh-Hant")||(a.branch??"").localeCompare(b.branch??"","zh-Hant")||String(a.number).localeCompare(String(b.number),"en",{numeric:true}));
+    return [["督導區","分會","會議編號","姓名","獎品","贊助者","輪次","狀態"],
       ...list.map(w=>[w.district??"",w.branch??"",pad4(w.number),w.name??"",w.round.name,w.round.sponsor,w.round.round,claims[w.number]?"已領取":"未領取"])];
   }
   function prizeRows(s){
@@ -215,7 +216,7 @@ const Backup = (() => {
         return [i+1,p.name,p.sponsor,p.qty,p.qty-left,left,p.mode==="ending"?modeLabel(p):p.mode==="preset"?"後台預設":"現場隨機",(p.queue??[]).map(pad4).join(", ")];})];
   }
   function rosterRows(s){
-    return [["抽獎號碼","姓名","督導區","分會"],...(s.roster??[]).map(p=>[pad4(p.number),p.name,p.district,p.branch])];
+    return [["會議編號","姓名","督導區","分會"],...(s.roster??[]).map(p=>[pad4(p.number),p.name,p.district,p.branch])];
   }
   function backupSheets(s){
     const json=JSON.stringify(s),chunks=[["此工作表用於還原系統，請勿修改。"]];
@@ -235,7 +236,7 @@ const Backup = (() => {
     let data;
     try{data=JSON.parse(rows.slice(1).map(r=>String(r[0]??"")).join(""));}catch{throw Error("備份檔的還原資料已損毀。");}
     if(data?.version!==1||!Array.isArray(data.history)||!Array.isArray(data.prizes))throw Error("備份檔的還原資料格式不正確。");
-    return data;
+    return L.migrate(data);
   }
   return {writeXlsx,readXlsx,parseCsv,decodeText,csv,rosterFromRows,readTable,winnerRows,branchRows,backupSheets,backupXlsx,restoreXlsx,modeLabel};
 })();
