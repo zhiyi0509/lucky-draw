@@ -210,11 +210,55 @@ const Backup = (() => {
     return [["督導區","分會","會議編號","姓名","獎品","贊助者","輪次","狀態"],
       ...list.map(w=>[w.district??"",w.branch??"",pad4(w.number),w.name??"",w.round.name,w.round.sponsor,w.round.round,claims[w.number]?"已領取":"未領取"])];
   }
+  // 欄位與「匯入獎項清單」相同，可直接當範本修改後匯入；已抽出、剩餘兩欄匯入時忽略。
+  const PRIZE_HEADER=["獎品名稱","贊助者","名額","單位","抽法","尾數或預設號碼","備註","已抽出","剩餘"];
   function prizeRows(s){
-    return [["編號","獎品","贊助者","總名額","已抽出","剩餘","抽法","尚待開出的預設號碼"],
-      ...L.activeIds(s).map((id,i)=>{const p=s.prizes[id],left=L.remaining(s,id);
-        return [i+1,p.name,p.sponsor,p.qty,p.qty-left,left,p.mode==="ending"?modeLabel(p):p.mode==="preset"?"後台預設":"現場隨機",(p.queue??[]).map(pad4).join(", ")];})];
+    return [PRIZE_HEADER,...L.activeIds(s).map(id=>{
+      const p=s.prizes[id],left=L.remaining(s,id);
+      const mode=p.mode==="ending"?(p.digitPlace==="lastTwo"?"末兩碼":"末一碼"):p.mode==="preset"?"後台預設":"現場隨機";
+      const rule=p.mode==="ending"?(p.endings??[]).map(n=>String(n).padStart(p.digitPlace==="lastTwo"?2:1,"0")).join("、"):(p.queue??[]).join(", ");
+      return [p.name,p.sponsor,p.qty,p.unit??"份",mode,rule,p.note??"",p.qty-left,left];
+    })];
   }
+  const prizeRules=[["name",/獎品|品名|名稱/,"獎品名稱"],["sponsor",/贊助/,"贊助者"],["qty",/名額|數量|份數/,"名額"],
+    ["unit",/單位/],["mode",/抽法|方式/],["rule",/尾數|預設/],["note",/備註|說明/]];
+  function prizesFromRows(rows){
+    const norm=v=>String(v??"").normalize("NFKC").trim();
+    const headerAt=rows.findIndex(r=>r.some(v=>/獎品|品名/.test(norm(v)))&&r.some(v=>/贊助/.test(norm(v))));
+    if(headerAt<0)throw Error("找不到欄位名稱。第一列請填：獎品名稱、贊助者、名額，可另加單位、抽法、尾數或預設號碼、備註。");
+    const header=rows[headerAt].map(norm),col={};
+    for(const [key,rule] of prizeRules)col[key]=header.findIndex((h,i)=>rule.test(h)&&!Object.values(col).includes(i));
+    const missing=prizeRules.filter(r=>r[2]&&col[r[0]]<0).map(r=>r[2]);
+    if(missing.length)throw Error("獎項清單缺少欄位："+missing.join("、")+"。");
+    const drafts=[];
+    rows.slice(headerAt+1).forEach((r,i)=>{
+      const line=headerAt+i+2,get=k=>col[k]<0?"":norm(r[col[k]]);
+      if(!get("name")&&!get("sponsor"))return;
+      const qtyText=get("qty").replace(/[,，]/g,""),qty=qtyText===""?0:Number(qtyText);
+      if(!Number.isSafeInteger(qty)||qty<0)throw Error("第 "+line+" 列的名額「"+get("qty")+"」無效，請填 0 以上的整數（0 表示待確認）。");
+      const modeText=get("mode"),rule=get("rule");
+      let mode="live",digitPlace="ones";
+      if(/末兩碼|末二碼|兩碼/.test(modeText)){mode="ending";digitPlace="lastTwo";}
+      else if(/末一碼|尾數|一碼/.test(modeText))mode="ending";
+      else if(/預設|指定/.test(modeText))mode="preset";
+      else if(modeText&&!/現場|隨機/.test(modeText))throw Error("第 "+line+" 列的抽法「"+modeText+"」無法辨識，請填：現場隨機、後台預設、末一碼或末兩碼。");
+      const endingText=mode==="ending"&&digitPlace==="lastTwo"?rule.split(/[\s,、，;；]+/u).filter(Boolean).map(t=>/^\d$/.test(t)?"0"+t:t).join("、"):rule;
+      drafts.push({line,name:get("name"),sponsor:get("sponsor"),qty,unit:get("unit")||"份",note:get("note"),mode,digitPlace,
+        queueText:mode==="preset"?rule:"",endingText:mode==="ending"?endingText:""});
+    });
+    if(!drafts.length)throw Error("清單中沒有獎項資料。");
+    return drafts;
+  }
+  // 從 Excel 找出含獎項欄位的工作表（備份檔也可以），或讀取 CSV。
+  async function readPrizeTable(bytes,fileName){
+    if(/\.xlsx$/i.test(fileName)){
+      const sheets=await readXlsx(bytes),names=Object.keys(sheets);
+      const pick=names.find(n=>n==="獎項設定")??names.find(n=>(sheets[n]??[]).slice(0,10).some(r=>r.some(v=>/獎品|品名/.test(String(v)))&&r.some(v=>/贊助/.test(String(v)))));
+      return sheets[pick??names[0]];
+    }
+    return readTable(bytes,fileName);
+  }
+  function prizeTemplate(s){return writeXlsx([{name:"獎項設定",rows:prizeRows(s),widths:[30,12,8,6,10,22,20,8,8]}]);}
   function rosterRows(s){
     return [["會議編號","姓名","督導區","分會"],...(s.roster??[]).map(p=>[pad4(p.number),p.name,p.district,p.branch])];
   }
@@ -224,7 +268,7 @@ const Backup = (() => {
     return [
       {name:"中獎紀錄",rows:winnerRows(s),widths:[7,28,12,12,10,12,14,9,20,26,20]},
       {name:"依分會中獎名單",rows:branchRows(s),widths:[12,14,12,10,28,12,7,9]},
-      {name:"獎項設定",rows:prizeRows(s),widths:[6,28,12,8,8,8,22,30]},
+      {name:"獎項設定",rows:prizeRows(s),widths:[30,12,8,6,10,22,20,8,8]},
       {name:"參加名單",rows:rosterRows(s),widths:[12,10,12,14]},
       {name:RESTORE_SHEET,rows:chunks,widths:[60]}
     ];
@@ -238,6 +282,6 @@ const Backup = (() => {
     if(data?.version!==1||!Array.isArray(data.history)||!Array.isArray(data.prizes))throw Error("備份檔的還原資料格式不正確。");
     return L.migrate(data);
   }
-  return {writeXlsx,readXlsx,parseCsv,decodeText,csv,rosterFromRows,readTable,winnerRows,branchRows,backupSheets,backupXlsx,restoreXlsx,modeLabel};
+  return {writeXlsx,readXlsx,parseCsv,decodeText,csv,rosterFromRows,readTable,winnerRows,branchRows,backupSheets,backupXlsx,restoreXlsx,modeLabel,prizesFromRows,readPrizeTable,prizeTemplate};
 })();
 if (typeof module!=="undefined") module.exports=Backup;

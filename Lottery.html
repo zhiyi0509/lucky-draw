@@ -48,6 +48,84 @@ body[data-palette="indigo"]{--wine:#373e74}body[data-palette="indigo"] .board{ba
 .claim-box{max-width:760px}.claim-card{margin:18px 0 6px;padding:22px;border-radius:12px;border:2px solid var(--line);background:#fff}.claim-card.win{border-color:#3c8a5a;background:#f1f8f2}.claim-card.warn{border-color:#c23b3b;background:#fdf0ef}.claim-card.lose{background:#f7f4ee}
 .claim-number{font:700 52px/1.1 Georgia,serif;color:var(--wine);letter-spacing:.06em}.claim-person{font-size:22px;margin:8px 0 2px}.claim-person small{display:block;font-size:17px;color:var(--muted);margin-top:4px}
 .claim-status{font-size:26px;font-weight:700;margin-top:14px}.claim-card.win .claim-status{color:#2b6e44}.claim-card.warn .claim-status{color:#a32a2a}.claim-card p{font-size:16px}.claim-card .solid{font-size:22px;padding:12px 28px}
+/* ===== 舞台視覺：佛光金輝、開場動畫、揭曉花瓣 ===== */
+:root{--b1:#a8364f;--b2:#7a1d36;--b3:#3a0c1d;--glow:255,206,130}
+body[data-palette="jade"]{--b1:#3f8a6f;--b2:#1d4d40;--b3:#0a241d}
+body[data-palette="indigo"]{--b1:#5d68a8;--b2:#2e3566;--b3:#12162f}
+body:not(.projecting){background:radial-gradient(1200px 500px at 50% -120px,#f6e7cf,transparent 70%),var(--paper)}
+.mast{background:linear-gradient(180deg,#fffdf8,#fbf4e8);box-shadow:0 1px 0 #efe4d0,0 8px 24px -18px #5a2a1a55}
+.board,body[data-palette] .board{background:radial-gradient(ellipse 75% 65% at 50% 40%,var(--b1) 0%,var(--b2) 52%,var(--b3) 100%);
+  box-shadow:0 2px 0 #fff8,0 30px 60px -28px #3a0c1dcc,0 0 0 1px #d4aa7055;border-radius:18px}
+.board:after{inset:10px;border:1px solid rgba(232,190,122,.5);border-radius:10px;box-shadow:inset 0 0 0 5px transparent,inset 0 0 0 6px rgba(232,190,122,.2),inset 0 0 80px rgba(0,0,0,.25)}
+.halo{position:absolute;left:50%;top:40%;width:max(160%,1400px);aspect-ratio:1;transform:translate(-50%,-50%);z-index:-1;pointer-events:none;
+  background:radial-gradient(circle,rgba(var(--glow),.42) 0%,rgba(var(--glow),.12) 16%,transparent 36%),repeating-conic-gradient(from 0deg,rgba(var(--glow),.16) 0deg 3deg,transparent 3deg 12deg);
+  -webkit-mask:radial-gradient(circle,#000 0%,rgba(0,0,0,.55) 22%,transparent 46%);mask:radial-gradient(circle,#000 0%,rgba(0,0,0,.55) 22%,transparent 46%);
+  animation:halo-in 2.2s cubic-bezier(.2,.8,.2,1) both,halo-spin 120s linear infinite}
+@keyframes halo-in{from{opacity:0;scale:.4}to{opacity:1;scale:1}}
+@keyframes halo-spin{to{rotate:360deg}}
+.sweep{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;border-radius:inherit}
+.sweep:before{content:"";position:absolute;top:-20%;bottom:-20%;width:30%;left:-40%;transform:skewX(-18deg);
+  background:linear-gradient(90deg,transparent,rgba(255,236,200,.28),transparent);animation:sweep 1.8s .5s ease-in-out both}
+@keyframes sweep{to{left:120%}}
+#fx{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+.stage-body,.board-top,.board-foot{z-index:1}
+/* 開場依序浮現 */
+.stage-body>*{animation:rise .9s cubic-bezier(.2,.8,.2,1) both}
+.stage-body>.ornament{animation-delay:.15s}.stage-body>#blessing{animation:rise 1.1s .3s cubic-bezier(.2,.8,.2,1) both,sheen 7s 1.5s ease-in-out infinite}
+.stage-body>.prize-line{animation-delay:.6s}.stage-body>#numbers{animation-delay:.8s}.stage-body>.stage-status{animation-delay:1s}.stage-body>#draw{animation:rise .9s 1.15s cubic-bezier(.2,.8,.2,1) both,pulse 2.6s 2.2s ease-out infinite}
+@keyframes rise{from{opacity:0;transform:translateY(26px) scale(.96);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+/* 鎏金標題 */
+#blessing{color:transparent;text-shadow:none;background:linear-gradient(100deg,#f2c77c 0%,#fff6dc 20%,#e6ad57 38%,#fff1c9 50%,#d49a45 64%,#ffeec4 82%,#f0c072 100%);
+  background-size:260% 100%;background-position:100% 0;-webkit-background-clip:text;background-clip:text;
+  filter:drop-shadow(0 3px 0 rgba(70,10,25,.45)) drop-shadow(0 0 26px rgba(var(--glow),.45))}
+@keyframes sheen{0%,100%{background-position:100% 0}50%{background-position:0 0}}
+.ornament{color:#f3cf8f;font-size:22px;text-shadow:0 0 12px rgba(var(--glow),.8)}
+.prize-line{color:#fff1d6;text-shadow:0 2px 8px rgba(30,0,10,.5)}
+/* 號碼格：金箔牌 */
+#numbers:not(.number-grid){display:flex;flex-wrap:nowrap;justify-content:center;gap:clamp(4px,.6vw,10px);perspective:600px}
+#numbers.results{flex-wrap:wrap}
+.ticket{position:relative;margin:0;min-width:clamp(34px,4.2vw,60px);height:clamp(48px,5.6vw,78px);font:700 clamp(28px,3.4vw,48px)/1 Georgia,serif;color:#6b1f34;border:0;border-radius:10px;
+  background:linear-gradient(180deg,#fff8e8 0%,#fde6b8 46%,#f1c884 54%,#f8dcaa 100%);
+  box-shadow:0 0 0 1.5px #fff2d2,0 0 0 3px rgba(190,135,70,.75),0 6px 0 #8f5a3e,0 16px 26px rgba(30,0,10,.45)}
+.ticket:after{content:"";position:absolute;inset:4px;border:1px solid rgba(150,95,40,.28);border-radius:7px;pointer-events:none}
+.ticket.alpha{color:#fff3d8;background:linear-gradient(180deg,#9b3150,#6d1a33);box-shadow:0 0 0 1.5px #f4d39a,0 0 0 3px rgba(190,135,70,.75),0 6px 0 #45101f,0 16px 26px rgba(30,0,10,.45)}
+.ticket.alpha:after{border-color:rgba(255,220,160,.35)}
+.idle .ticket{animation:float 3.4s ease-in-out infinite;animation-delay:calc(var(--i)*-.35s)}
+@keyframes float{50%{transform:translateY(-7px)}}
+.rolling .ticket:not(.alpha){animation:roll .1s linear infinite;filter:blur(.5px)}
+@keyframes roll{0%{transform:translateY(-3px)}50%{transform:translateY(3px)}100%{transform:translateY(-3px)}}
+/* 揭曉 */
+.results .winner{position:relative;background:linear-gradient(180deg,#fffaf0,#fde3b0);color:#5e1830;border-radius:12px;padding:8px 18px;
+  box-shadow:0 0 0 2px #f6d9a0,0 0 0 4px rgba(190,135,70,.7),0 0 34px rgba(var(--glow),.6),0 10px 22px rgba(30,0,10,.45);
+  animation:pop .75s cubic-bezier(.2,1.5,.4,1) both;animation-delay:calc(var(--i)*90ms)}
+.number-grid .winner{animation:pop .5s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--i)*12ms);background:#ffecc8;box-shadow:0 0 0 1px #e9c486}
+@keyframes pop{0%{opacity:0;transform:scale(.3) rotateX(80deg)}100%{opacity:1;transform:none}}
+.results .winner.only{padding:10px 30px;animation-name:pop-big}
+@keyframes pop-big{0%{opacity:0;transform:scale(.2)}60%{opacity:1;transform:scale(1.12)}100%{transform:none}}
+.stage-status{color:#f6dcb3;letter-spacing:.14em}
+/* 千喜萬福按鈕 */
+.gold{position:relative;overflow:hidden;color:#5e1830;border:0;padding:13px 42px;font-size:24px;
+  background:linear-gradient(180deg,#fff3d0 0%,#f6cf83 48%,#dca24e 100%);
+  box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(120,60,20,.35),0 0 0 2px rgba(255,230,180,.5),0 10px 24px rgba(30,0,10,.5)}
+.gold:after{content:"";position:absolute;top:0;bottom:0;width:38%;left:-60%;transform:skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.8),transparent);animation:shine 3.6s 2s ease-in-out infinite}
+.gold:hover:enabled{filter:brightness(1.05);transform:translateY(-1px)}.gold:active:enabled{transform:translateY(1px)}
+.gold:disabled{animation:none!important}.gold:disabled:after{display:none}
+@keyframes shine{0%,55%{left:-60%}100%{left:130%}}
+@keyframes pulse{0%{box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(120,60,20,.35),0 0 0 2px rgba(255,230,180,.5),0 0 0 0 rgba(var(--glow),.6),0 10px 24px rgba(30,0,10,.5)}
+  80%,100%{box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(120,60,20,.35),0 0 0 2px rgba(255,230,180,.5),0 0 0 22px rgba(var(--glow),0),0 10px 24px rgba(30,0,10,.5)}}
+/* 投影：號碼格依編號長度自動縮放 */
+.projecting .ticket{min-width:0;width:min(9.5vw,calc(76vw / var(--n,4)));height:calc(min(9.5vw,calc(76vw / var(--n,4))) * 1.3);font-size:calc(min(9.5vw,calc(76vw / var(--n,4))) * .72);border-radius:1vw}
+.projecting .gold{font-size:clamp(22px,2.4vw,44px);padding:.5em 1.8em}
+.projecting .results .winner{padding:.15em .5em}
+/* 匯入獎項 */
+.import-box{background:#fbf6ec;border:1px dashed #d9c7a8;border-radius:10px;padding:4px 14px 12px;margin:10px 0 6px}.import-box p{font-size:14px!important;margin:8px 0!important}
+#importDialog{border:0;border-radius:14px;padding:26px 28px;max-width:min(560px,92vw);box-shadow:0 20px 60px #0005;color:var(--ink);background:#fffdf8}
+#importDialog::backdrop{background:#2a0d1699}#importDialog h2{font-size:24px;margin-bottom:8px}#importDialog p{color:var(--muted);line-height:1.6}
+#importPreview{margin:10px 0 16px;padding-left:1.4em;line-height:1.7;max-height:240px;overflow:auto}#importPreview .more{list-style:none;color:var(--muted)}
+.dialog-actions{display:flex;gap:10px;flex-wrap:wrap}.dialog-note{font-size:13px;margin-top:12px}
+@media(prefers-reduced-motion:reduce){.halo,.sweep,.stage-body>*,.idle .ticket,.rolling .ticket,.gold,.gold:after,.results .winner,.number-grid .winner,#blessing{animation:none!important}}
+/* 獎項清單不撐高舞台：清單在框內捲動，舞台高度依螢幕而定 */
+@media(min-width:681px){.layout>.catalog{contain:size}.board{min-height:max(490px,calc(100dvh - 330px))}}
 </style>
 </head><body>
 <header class="mast"><div class="brand"><span class="seal" data-logo aria-hidden="true">❀</span><div><strong data-brand>國際佛光會中華總會</strong><small data-event>2026 會員大會</small></div></div>
@@ -58,16 +136,16 @@ body[data-palette="indigo"]{--wine:#373e74}body[data-palette="indigo"] .board{ba
 <div class="heading"><div><div class="kicker"><i></i> <span data-event>2026 會員大會</span></div><h1>大會摸彩</h1></div>
 <div class="music-controls"><label for="track">開獎配樂</label><select id="track"><option value="festival">歡慶銅管 · 150 BPM</option><option value="dance">電音衝刺 · 160 BPM</option><option value="drums">勝利戰鼓 · 172 BPM</option></select><button class="outline music" id="music" aria-pressed="false">♫　背景音樂：關</button></div></div>
 <div class="layout"><article class="board"><div class="board-top"><div class="board-brand"><span class="seal" data-logo aria-hidden="true">❀</span><span data-brand>國際佛光會中華總會</span></div><span id="round"></span></div>
-<canvas id="art" aria-hidden="true"></canvas>
+<canvas id="art" aria-hidden="true"></canvas><div class="halo" aria-hidden="true"></div><div class="sweep" aria-hidden="true"></div>
 <div class="stage-body"><div class="ornament" aria-hidden="true">✧</div><h2 id="blessing">千喜萬福</h2><div class="prize-line" id="onPrize"></div>
 <div id="numbers" aria-live="polite"></div><div class="stage-status" id="stageStatus"></div>
 <button class="gold" id="draw"><span aria-hidden="true">✧</span> 千喜萬福</button></div>
-<div class="board-foot"><span data-brand>國際佛光會中華總會</span><span>✦</span><span data-event>2026 會員大會</span></div></article>
+<canvas id="fx" aria-hidden="true"></canvas><div class="board-foot"><span data-brand>國際佛光會中華總會</span><span>✦</span><span data-event>2026 會員大會</span></div></article>
 <aside class="catalog"><div class="catalog-head"><div class="over">PRIZE LIST</div><h2>摸彩獎項</h2><span class="total" id="total">15 項</span></div><div id="prizes" role="group" aria-label="選擇本輪獎項"></div></aside></div>
 <div class="control"><div><span class="label">本輪獎項</span><strong id="current"></strong></div><label>本輪名額 <input type="number" id="batch" min="1" max="100000" value="1"></label><span id="balance"></span><button class="text-button" id="editPrize">設定本獎項</button></div>
 <div class="control absent"><form id="voidForm" class="void-form"><label for="voidInput">中獎人未到場</label><input id="voidInput" autocomplete="off" autocapitalize="characters" placeholder="會議編號"><button class="outline">作廢並立即補抽</button></form><div class="health" id="health" aria-live="polite"></div></div>
 </section>
-<section id="settings" hidden><div class="heading"><div><div class="kicker"><i></i> 工作人員後台</div><h1>活動設定</h1></div></div>
+<section id="settings" hidden><div class="heading"><div><div class="kicker"><i></i> 工作人員後台　·　<span id="version"></span></div><h1>活動設定</h1></div></div>
 <div class="forms"><div class="settings-column"><form class="paper" id="brandForm"><h2>系統主題與 Logo</h2>
 <label>左上角主標題<input id="brandTitle" required maxlength="60"></label>
 <label>活動名稱<input id="brandEvent" required maxlength="60"></label>
@@ -75,7 +153,9 @@ body[data-palette="indigo"]{--wine:#373e74}body[data-palette="indigo"] .board{ba
 <label>左上角 Logo<input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
 <div class="logo-tools"><span class="seal" id="logoPreview" aria-label="Logo 預覽">❀</span><button type="button" class="outline" id="restoreLogo">使用預設圖樣</button></div>
 <button class="solid">儲存系統主題</button></form><form id="poolForm" class="paper"><h2>參加摸彩號碼</h2><p>輸入實際發出的會議編號，可混用區間及個別編號，也可有多種開頭。例如 TW00001-TW02000, TW02005, MY001-MY050。</p><label for="pool">有效號碼</label><textarea id="pool" rows="4" placeholder="請輸入本次實際參加的號碼"></textarea><p id="poolCount"></p><button class="solid">儲存號碼池</button></form></div>
-<form id="prizeForm" class="paper"><h2>獎項與抽法</h2><label for="pick">選擇編輯的獎項</label><select id="pick"></select><div class="prize-tools"><button type="button" class="outline" id="addPrize">新增獎項</button><button type="button" class="text-button" id="deletePrize">刪除此獎項</button></div>
+<form id="prizeForm" class="paper"><h2>獎項與抽法</h2>
+<div class="import-box"><p>可用 Excel 或 CSV 一次匯入全部獎項。欄位：獎品名稱、贊助者、名額，可另加單位、抽法（現場隨機／後台預設／末一碼／末兩碼）、尾數或預設號碼、備註。</p>
+<div class="prize-tools"><button type="button" class="outline" id="importPrizes">匯入獎項清單</button><button type="button" class="text-button" id="exportPrizes">下載目前獎項（可當範本）</button></div><input id="prizeFile" type="file" accept=".xlsx,.csv,.txt" hidden></div><label for="pick">選擇編輯的獎項</label><select id="pick"></select><div class="prize-tools"><button type="button" class="outline" id="addPrize">新增獎項</button><button type="button" class="text-button" id="deletePrize">刪除此獎項</button></div>
 <div class="pair"><label>獎品名稱<input id="prizeName" required maxlength="100"></label><label>贊助者<input id="sponsor" required maxlength="50"></label></div>
 <label>總名額（填 0 表示待確認）<input id="quantity" type="number" min="0" max="100000" required></label><p id="note"></p>
 <fieldset class="draw-modes" id="mode"><legend>抽獎方式</legend>
@@ -106,7 +186,10 @@ body[data-palette="indigo"]{--wine:#373e74}body[data-palette="indigo"] .board{ba
 <section id="claim" hidden><div class="heading"><div><div class="kicker"><i></i> 兌獎區</div><h1>兌獎核對</h1></div><button class="outline" id="exportBranch">下載分會中獎名單</button></div>
 <div class="paper claim-box"><form id="claimForm"><label for="claimInput">會議編號</label><div class="history-search"><input id="claimInput" autocomplete="off" autocapitalize="characters" placeholder="例如 TW00027，或只輸入 27"><button class="solid">查詢</button></div></form>
 <div id="claimResult" aria-live="polite"></div><p id="claimStats" role="status"></p></div></section>
-</main><button id="fullscreen" hidden>全螢幕投影</button><div role="status" id="notice" hidden></div>
+</main>
+<dialog id="importDialog" aria-labelledby="importTitle"><form method="dialog"><h2 id="importTitle">匯入獎項清單</h2><p id="importSummary"></p><ol id="importPreview"></ol>
+<div class="dialog-actions"><button class="solid" value="replace">取代現有獎項</button><button class="outline" value="append">加在現有獎項後面</button><button class="text-button" value="cancel">取消</button></div>
+<p class="dialog-note">取代時，已開出的中獎紀錄會保留；尚未開出的預留號碼會釋出。</p></form></dialog><button id="fullscreen" hidden>全螢幕投影</button><div role="status" id="notice" hidden></div>
 <script>/* 會員大會抽獎規則。抽獎及預留號碼共用同一個可用號碼池。 */
 "use strict";
 const Lottery = (() => {
@@ -143,11 +226,13 @@ const Lottery = (() => {
   function key(code) {const c=parseCode(code);return c?c.prefix+":"+c.value:"";}
   function tail(code) {return parseCode(code)?.value??NaN;}
   function parseNumbers(text) {
-    const tokens=String(text).normalize("NFKC").trim().toUpperCase().split(/[\s,、，;；]+/u).filter(Boolean);
+    // 允許「TW00001 - TW00100」「TW00001至TW00100」等寫法。
+    const tokens=String(text).normalize("NFKC").trim().toUpperCase()
+      .replace(/\s*([-~～–—至到])\s*/gu,"-").split(/[\s,、，;；]+/u).filter(Boolean);
     const codes=[],seen=new Map();
     const add=code=>{const k=key(code);requireValue(!seen.has(k),"號碼重複："+(seen.get(k)===code?code:seen.get(k)+" 與 "+code));seen.set(k,code);codes.push(code);};
     for (const token of tokens) {
-      const m=/^([A-Z]*)(\d{1,9})(?:[-~～–]([A-Z]*)(\d{1,9}))?$/.exec(token);
+      const m=/^([A-Z]*)(\d{1,9})(?:-([A-Z]*)(\d{1,9}))?$/.exec(token);
       requireValue(m,"請使用會議編號、逗號或連續區間，例如 TW00001-TW00300, TW00305。");
       const prefix=m[1],start=Number(m[2]);
       requireValue(start>0,"號碼須大於 0："+token);
@@ -350,6 +435,22 @@ const Lottery = (() => {
     }
     s.roster=people.map(({number,name,district,branch})=>({number:canonical(s,[String(number).toUpperCase()])[0],name,district,branch}));
   }
+  // 匯入獎項清單。replace 為 true 時先刪除現有獎項（已開出的中獎紀錄保留，未開出的預留號碼釋出）。
+  function importPrizes(s,drafts,replace) {
+    requireValue(drafts.length,"清單中沒有獎項。");
+    const work={...s,prizes:s.prizes.map(p=>({...p,queue:[...(p.queue??[])]}))};
+    if(replace)for(const id of activeIds(work))removePrize(work,id);
+    work.selected=replace?-1:work.selected;
+    const ids=drafts.map(d=>{
+      try{
+        const id=savePrize(work,-1,d);
+        Object.assign(work.prizes[id],{unit:d.unit||"份",note:d.note??""});
+        return id;
+      }catch(e){throw Error((d.line?"第 "+d.line+" 列「"+(d.name||"未命名")+"」：":"")+e.message);}
+    });
+    s.prizes=work.prizes;s.selected=replace?ids[0]:(s.selected>=0?s.selected:ids[0]);s.batch=1;s.display="ready";
+    return ids;
+  }
   function person(s,code) {const k=key(code);return (s.roster??[]).find(p=>key(p.number)===k)??null;}
   // 舊版資料以純數字儲存，轉為字串編號。
   function migrate(s) {
@@ -363,7 +464,7 @@ const Lottery = (() => {
   }
   return {defaultBrand,initial,parseNumbers,remaining,available,sample,setPool,configure,draw,
     activeIds,savePrize,removePrize,drawRound,lookup,winners,voidAndRedraw,claim,unclaim,setRoster,awardedIn,
-    parseCode,key,resolve,person,migrate};
+    parseCode,key,resolve,person,migrate,importPrizes};
 })();
 if (typeof module!=="undefined") module.exports=Lottery;
 </script><script>/* Excel（.xlsx）讀寫、名單匯入與完整備份。不依賴外部套件，可離線使用。 */
@@ -578,11 +679,55 @@ const Backup = (() => {
     return [["督導區","分會","會議編號","姓名","獎品","贊助者","輪次","狀態"],
       ...list.map(w=>[w.district??"",w.branch??"",pad4(w.number),w.name??"",w.round.name,w.round.sponsor,w.round.round,claims[w.number]?"已領取":"未領取"])];
   }
+  // 欄位與「匯入獎項清單」相同，可直接當範本修改後匯入；已抽出、剩餘兩欄匯入時忽略。
+  const PRIZE_HEADER=["獎品名稱","贊助者","名額","單位","抽法","尾數或預設號碼","備註","已抽出","剩餘"];
   function prizeRows(s){
-    return [["編號","獎品","贊助者","總名額","已抽出","剩餘","抽法","尚待開出的預設號碼"],
-      ...L.activeIds(s).map((id,i)=>{const p=s.prizes[id],left=L.remaining(s,id);
-        return [i+1,p.name,p.sponsor,p.qty,p.qty-left,left,p.mode==="ending"?modeLabel(p):p.mode==="preset"?"後台預設":"現場隨機",(p.queue??[]).map(pad4).join(", ")];})];
+    return [PRIZE_HEADER,...L.activeIds(s).map(id=>{
+      const p=s.prizes[id],left=L.remaining(s,id);
+      const mode=p.mode==="ending"?(p.digitPlace==="lastTwo"?"末兩碼":"末一碼"):p.mode==="preset"?"後台預設":"現場隨機";
+      const rule=p.mode==="ending"?(p.endings??[]).map(n=>String(n).padStart(p.digitPlace==="lastTwo"?2:1,"0")).join("、"):(p.queue??[]).join(", ");
+      return [p.name,p.sponsor,p.qty,p.unit??"份",mode,rule,p.note??"",p.qty-left,left];
+    })];
   }
+  const prizeRules=[["name",/獎品|品名|名稱/,"獎品名稱"],["sponsor",/贊助/,"贊助者"],["qty",/名額|數量|份數/,"名額"],
+    ["unit",/單位/],["mode",/抽法|方式/],["rule",/尾數|預設/],["note",/備註|說明/]];
+  function prizesFromRows(rows){
+    const norm=v=>String(v??"").normalize("NFKC").trim();
+    const headerAt=rows.findIndex(r=>r.some(v=>/獎品|品名/.test(norm(v)))&&r.some(v=>/贊助/.test(norm(v))));
+    if(headerAt<0)throw Error("找不到欄位名稱。第一列請填：獎品名稱、贊助者、名額，可另加單位、抽法、尾數或預設號碼、備註。");
+    const header=rows[headerAt].map(norm),col={};
+    for(const [key,rule] of prizeRules)col[key]=header.findIndex((h,i)=>rule.test(h)&&!Object.values(col).includes(i));
+    const missing=prizeRules.filter(r=>r[2]&&col[r[0]]<0).map(r=>r[2]);
+    if(missing.length)throw Error("獎項清單缺少欄位："+missing.join("、")+"。");
+    const drafts=[];
+    rows.slice(headerAt+1).forEach((r,i)=>{
+      const line=headerAt+i+2,get=k=>col[k]<0?"":norm(r[col[k]]);
+      if(!get("name")&&!get("sponsor"))return;
+      const qtyText=get("qty").replace(/[,，]/g,""),qty=qtyText===""?0:Number(qtyText);
+      if(!Number.isSafeInteger(qty)||qty<0)throw Error("第 "+line+" 列的名額「"+get("qty")+"」無效，請填 0 以上的整數（0 表示待確認）。");
+      const modeText=get("mode"),rule=get("rule");
+      let mode="live",digitPlace="ones";
+      if(/末兩碼|末二碼|兩碼/.test(modeText)){mode="ending";digitPlace="lastTwo";}
+      else if(/末一碼|尾數|一碼/.test(modeText))mode="ending";
+      else if(/預設|指定/.test(modeText))mode="preset";
+      else if(modeText&&!/現場|隨機/.test(modeText))throw Error("第 "+line+" 列的抽法「"+modeText+"」無法辨識，請填：現場隨機、後台預設、末一碼或末兩碼。");
+      const endingText=mode==="ending"&&digitPlace==="lastTwo"?rule.split(/[\s,、，;；]+/u).filter(Boolean).map(t=>/^\d$/.test(t)?"0"+t:t).join("、"):rule;
+      drafts.push({line,name:get("name"),sponsor:get("sponsor"),qty,unit:get("unit")||"份",note:get("note"),mode,digitPlace,
+        queueText:mode==="preset"?rule:"",endingText:mode==="ending"?endingText:""});
+    });
+    if(!drafts.length)throw Error("清單中沒有獎項資料。");
+    return drafts;
+  }
+  // 從 Excel 找出含獎項欄位的工作表（備份檔也可以），或讀取 CSV。
+  async function readPrizeTable(bytes,fileName){
+    if(/\.xlsx$/i.test(fileName)){
+      const sheets=await readXlsx(bytes),names=Object.keys(sheets);
+      const pick=names.find(n=>n==="獎項設定")??names.find(n=>(sheets[n]??[]).slice(0,10).some(r=>r.some(v=>/獎品|品名/.test(String(v)))&&r.some(v=>/贊助/.test(String(v)))));
+      return sheets[pick??names[0]];
+    }
+    return readTable(bytes,fileName);
+  }
+  function prizeTemplate(s){return writeXlsx([{name:"獎項設定",rows:prizeRows(s),widths:[30,12,8,6,10,22,20,8,8]}]);}
   function rosterRows(s){
     return [["會議編號","姓名","督導區","分會"],...(s.roster??[]).map(p=>[pad4(p.number),p.name,p.district,p.branch])];
   }
@@ -592,7 +737,7 @@ const Backup = (() => {
     return [
       {name:"中獎紀錄",rows:winnerRows(s),widths:[7,28,12,12,10,12,14,9,20,26,20]},
       {name:"依分會中獎名單",rows:branchRows(s),widths:[12,14,12,10,28,12,7,9]},
-      {name:"獎項設定",rows:prizeRows(s),widths:[6,28,12,8,8,8,22,30]},
+      {name:"獎項設定",rows:prizeRows(s),widths:[30,12,8,6,10,22,20,8,8]},
       {name:"參加名單",rows:rosterRows(s),widths:[12,10,12,14]},
       {name:RESTORE_SHEET,rows:chunks,widths:[60]}
     ];
@@ -606,12 +751,13 @@ const Backup = (() => {
     if(data?.version!==1||!Array.isArray(data.history)||!Array.isArray(data.prizes))throw Error("備份檔的還原資料格式不正確。");
     return L.migrate(data);
   }
-  return {writeXlsx,readXlsx,parseCsv,decodeText,csv,rosterFromRows,readTable,winnerRows,branchRows,backupSheets,backupXlsx,restoreXlsx,modeLabel};
+  return {writeXlsx,readXlsx,parseCsv,decodeText,csv,rosterFromRows,readTable,winnerRows,branchRows,backupSheets,backupXlsx,restoreXlsx,modeLabel,prizesFromRows,readPrizeTable,prizeTemplate};
 })();
 if (typeof module!=="undefined") module.exports=Backup;
 </script><script>"use strict";
 const $=id=>document.getElementById(id);
 const KEY="blia.assembly.2026.lottery.v1";
+const APP_VERSION="版本 2026-12-09";
 const projection=new URLSearchParams(location.search).has("stage");
 const format=n=>String(n);
 const el=(tag,cls,t)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(t!==undefined)e.textContent=t;return e;};
@@ -623,7 +769,7 @@ function sendStage(){
   if(!projector||projector.closed)return;
   const p=state.prizes[state.selected],last=state.history.at(-1);
   const snapshot={rev:state.rev,brand:state.brand,selected:p?0:-1,batch:Number($("batch").value),display:state.display,pool:state.pool.length?[1]:[],
-    prizes:p?[{name:p.name,sponsor:p.sponsor,qty:Lottery.remaining(state,state.selected)}]:[],history:[],roundCount:state.history.length};
+    prizes:p?[{name:p.name,sponsor:p.sponsor,qty:Lottery.remaining(state,state.selected)}]:[],history:[],roundCount:state.history.length,shape:state.pool[0]??""};
   if(state.display==="result" && last)snapshot.history=[{id:-1,name:last.name,sponsor:last.sponsor,round:last.round,time:last.time,numbers:last.numbers}];
   projector.postMessage({type:"blia-stage-view",snapshot},location.protocol==="file:"?"*":location.origin);
 }
@@ -758,13 +904,17 @@ function resultPage(r){
   grid.className=dense?"number-grid":"results";
   grid.dataset.digits=String(r.numbers.reduce((max,n)=>Math.max(max,format(n).length),4));
   const fragment=document.createDocumentFragment();
-  for(const n of r.numbers)fragment.append(el("span","winner"+(r.numbers.length===1?" only":""),format(n)));
+  r.numbers.forEach((n,i)=>{const w=el("span","winner"+(r.numbers.length===1?" only":""),format(n));w.style.setProperty("--i",String(dense?Math.min(i,60):i));fragment.append(w);});
   grid.replaceChildren(fragment);
   $("stageStatus").textContent="恭喜中獎　·　本輪共 "+r.numbers.length+" 位";
   fitNumbers();
 }
-function tickets(chars){
-  document.body.classList.remove("many-winners");$("numbers").className="";$("numbers").replaceChildren(...Array.from(chars,c=>el("span","ticket",c)));
+// 開獎格子依號碼池編號的格式顯示，例如 TW00001 → T W – – – – –。
+function codeShape(){return (projection?state.shape:state.pool?.[0])||"0000";}
+function tickets(chars,mode=""){
+  const list=Array.from(chars),box=$("numbers");
+  document.body.classList.remove("many-winners");box.className=mode;box.style.setProperty("--n",String(list.length));
+  box.replaceChildren(...list.map((c,i)=>{const t=el("span","ticket"+(/[A-Z]/.test(c)?" alpha":""),c);t.style.setProperty("--i",String(i));return t;}));
 }
 function renderStage(){
   clearInterval(animTimer);
@@ -774,20 +924,20 @@ function renderStage(){
   if(!p){
     $("onPrize").textContent="尚無獎項";$("current").textContent="尚無獎項";$("balance").textContent="";
     $("draw").disabled=true;$("stageStatus").textContent=projection?"敬候開獎":"請至活動設定新增獎項";
-    tickets("––––");return;
+    tickets(codeShape().replace(/\d/g,"–"),"idle");return;
   }
   $("onPrize").textContent=(result?r.name:p.name)+"　·　"+(result?r.sponsor:p.sponsor)+" 贊助";
   $("current").textContent=p.name;$("balance").textContent=p.qty?"本獎項尚餘 "+Lottery.remaining(state,state.selected)+" 個名額":"名額待確認";
   $("batch").value=state.batch;
   $("draw").disabled=!state.pool.length||Lottery.remaining(state,state.selected)<1;
   if(!result){
-    tickets("––––");$("stageStatus").textContent=!state.pool.length?(projection?"敬候開獎":"請先至活動設定輸入摸彩號碼"):!p.qty?"獎項名額待確認":Lottery.remaining(state,state.selected)===0?"本獎項已抽畢":"準備開獎　·　本輪 "+state.batch+" 位";return;
+    tickets(codeShape().replace(/\d/g,"–"),"idle");$("stageStatus").textContent=!state.pool.length?(projection?"敬候開獎":"請先至活動設定輸入摸彩號碼"):!p.qty?"獎項名額待確認":Lottery.remaining(state,state.selected)===0?"本獎項已抽畢":"準備開獎　·　本輪 "+state.batch+" 位";return;
   }
-  const finish=()=>{clearInterval(animTimer);resultPage(r);$("draw").disabled=Lottery.remaining(state,state.selected)<1;};
+  const finish=(reveal=false)=>{clearInterval(animTimer);resultPage(r);$("draw").disabled=Lottery.remaining(state,state.selected)<1;if(reveal)celebrate(r);};
   if(!busy(state)){finish();return;}
   if(music)playDrawCue(r);
   $("draw").disabled=true;$("stageStatus").textContent="祝福揭曉中";
-  const tick=()=>{if(!busy(state)){finish();return;}tickets(reduced?"✦✦✦✦":r.numbers[0].replace(/\d/g,()=>String(Math.floor(Math.random()*10))));};
+  const tick=()=>{if(!busy(state)){finish(true);return;}tickets(r.numbers[0].replace(/\d/g,()=>reduced?"✦":String(Math.floor(Math.random()*10))),"rolling");};
   tick();animTimer=setInterval(tick,reduced?300:95);
 }
 const modeOptions=["live","preset","ones","lastTwo"];
@@ -1170,6 +1320,75 @@ function switchTrack(){
 function exportCsv(){
   download(Backup.csv(Backup.winnerRows(state)),"2026會員大會中獎紀錄.csv","text/csv;charset=utf-8");
 }
+// ---- 舞台特效：飄浮金光與揭曉時的花瓣 ----
+const fx={ctx:null,w:0,h:0,motes:[],petals:[],sparks:[],running:false,last:0,celebrated:""};
+function fxResize(){
+  const c=$("fx"),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
+  const scale=Math.min(devicePixelRatio||1,1.5);c.width=Math.round(w*scale);c.height=Math.round(h*scale);
+  fx.ctx=c.getContext("2d");fx.ctx.setTransform(scale,0,0,scale,0,0);fx.w=w;fx.h=h;
+  const want=reduced?0:Math.min(90,Math.round(w*h/12000));
+  while(fx.motes.length<want)fx.motes.push(newMote(true));
+  fx.motes.length=want;fxStart();
+}
+function newMote(anywhere){
+  return {x:Math.random()*fx.w,y:anywhere?Math.random()*fx.h:fx.h+10,r:.6+Math.random()*1.8,v:8+Math.random()*18,
+    sway:6+Math.random()*16,phase:Math.random()*6.3,a:.25+Math.random()*.5};
+}
+function celebrate(r){
+  const id=r.round+"-"+r.time;
+  if(reduced||fx.celebrated===id||!fx.w)return;
+  fx.celebrated=id;
+  const colors=["#ffd27a","#ffe7b0","#f7a8b8","#ffc6d0","#fff3d6","#f0b45a"];
+  const count=Math.round(Math.min(170,fx.w/7)*(r.numbers.length>8?.35:1)); // 號碼多時減少花瓣，避免遮住號碼
+  for(let i=0;i<count;i++)fx.petals.push({x:Math.random()*fx.w,y:-20-Math.random()*fx.h*.5,vy:55+Math.random()*90,vx:-20+Math.random()*40,
+    size:6+Math.random()*8,rot:Math.random()*6.3,vr:-3+Math.random()*6,flip:Math.random()*6.3,vf:3+Math.random()*4,
+    sway:20+Math.random()*40,phase:Math.random()*6.3,color:colors[i%colors.length]});
+  const cx=fx.w/2,cy=fx.h*.45;
+  for(let i=0;i<70;i++){const a=Math.random()*Math.PI*2,sp=120+Math.random()*320;
+    fx.sparks.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-60,life:0,max:.9+Math.random()*.7});}
+  fxStart();
+}
+function fxStart(){if(!fx.running&&fx.ctx&&!document.hidden){fx.running=true;fx.last=performance.now();requestAnimationFrame(fxFrame);}}
+function fxFrame(now){
+  if(document.hidden){fx.running=false;return;}
+  const dt=Math.min(.05,(now-fx.last)/1000),t=now/1000,ctx=fx.ctx;fx.last=now;
+  ctx.clearRect(0,0,fx.w,fx.h);
+  for(const m of fx.motes){
+    m.y-=m.v*dt;if(m.y<-10)Object.assign(m,newMote(false));
+    const x=m.x+Math.sin(t*.6+m.phase)*m.sway,tw=.6+.4*Math.sin(t*2+m.phase);
+    ctx.fillStyle="rgba(255,214,150,"+(m.a*.25*tw)+")";ctx.beginPath();ctx.arc(x,m.y,m.r*3.2,0,6.283);ctx.fill();
+    ctx.fillStyle="rgba(255,236,200,"+(m.a*tw)+")";ctx.beginPath();ctx.arc(x,m.y,m.r,0,6.283);ctx.fill();
+  }
+  fx.sparks=fx.sparks.filter(p=>(p.life+=dt)<p.max);
+  for(const p of fx.sparks){
+    p.vy+=260*dt;p.vx*=.985;p.x+=p.vx*dt;p.y+=p.vy*dt;
+    const k=1-p.life/p.max;ctx.fillStyle="rgba(255,"+Math.round(200+40*k)+",140,"+k+")";
+    ctx.beginPath();ctx.arc(p.x,p.y,1+2.2*k,0,6.283);ctx.fill();
+  }
+  fx.petals=fx.petals.filter(p=>p.y<fx.h+30);
+  for(const p of fx.petals){
+    p.y+=p.vy*dt;p.x+=p.vx*dt;p.rot+=p.vr*dt;p.flip+=p.vf*dt;
+    ctx.save();ctx.translate(p.x+Math.sin(t*1.4+p.phase)*p.sway*.3,p.y);ctx.rotate(p.rot);ctx.scale(1,Math.cos(p.flip));
+    ctx.fillStyle=p.color;ctx.globalAlpha=.9;ctx.beginPath();ctx.ellipse(0,0,p.size,p.size*.55,0,0,6.283);ctx.fill();
+    ctx.globalAlpha=.35;ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(-p.size*.25,-p.size*.12,p.size*.45,p.size*.18,0,0,6.283);ctx.fill();
+    ctx.restore();
+  }
+  if(fx.motes.length||fx.petals.length||fx.sparks.length)requestAnimationFrame(fxFrame);else fx.running=false;
+}
+// ---- 匯入獎項清單 ----
+async function importPrizeList(){
+  const file=await pickFile($("prizeFile"));if(!file)return;
+  let drafts;
+  try{drafts=Backup.prizesFromRows(await Backup.readPrizeTable(new Uint8Array(await file.arrayBuffer()),file.name));}
+  catch(err){note("無法匯入獎項："+err.message);return;}
+  const total=drafts.reduce((a,d)=>a+d.qty,0),pending=drafts.filter(d=>!d.qty).length;
+  $("importSummary").textContent="「"+file.name+"」共 "+drafts.length+" 個獎項、"+total.toLocaleString()+" 個名額"+(pending?"，其中 "+pending+" 項名額待確認":"")+"。";
+  $("importPreview").replaceChildren(...drafts.slice(0,8).map(d=>el("li","",d.name+"｜"+d.sponsor+"｜"+(d.qty?d.qty+" "+d.unit:"名額待確認"))),...(drafts.length>8?[el("li","more","…還有 "+(drafts.length-8)+" 項")]:[]));
+  const dialog=$("importDialog");dialog.returnValue="cancel";dialog.showModal();
+  const choice=await new Promise(resolve=>dialog.addEventListener("close",()=>resolve(dialog.returnValue),{once:true}));
+  if(choice!=="replace"&&choice!=="append")return;
+  if(await change(s=>{revision(s);Lottery.importPrizes(s,drafts,choice==="replace");},"已匯入 "+drafts.length+" 個獎項。")){editRev=state.rev;editId=state.selected;loadSettings();}
+}
 function setup(){
   state=read();
   if(projection){document.body.classList.add("projecting");$("fullscreen").hidden=false;document.title="千喜萬福｜現場投影";}
@@ -1272,6 +1491,9 @@ function setup(){
     }catch(err){note("無法匯入名單："+err.message);}
   };
   $("pickAuto").onclick=pickAutoBackup;
+  $("version").textContent=APP_VERSION;
+  $("importPrizes").onclick=importPrizeList;
+  $("exportPrizes").onclick=()=>download(Backup.prizeTemplate(state),"獎項清單_"+stamp()+".xlsx",XLSX_TYPE);
   $("exportBackup").onclick=()=>download(Backup.backupXlsx(state),"摸彩備份_"+stamp()+".xlsx",XLSX_TYPE);
   $("importBackup").onclick=async ()=>{
     const file=await pickFile($("backupFile"));if(!file)return;
@@ -1294,7 +1516,9 @@ function setup(){
   window.addEventListener("pageshow",()=>{try{state=read();render();if(projection&&window.opener)window.opener.postMessage({type:"blia-stage-ready"},location.protocol==="file:"?"*":location.origin);}catch(err){note(err.message);}});
   if(!projection){loadAutoBackup();scheduleSync();}
   new ResizeObserver(fitNumbers).observe($("numbers"));
-  new ResizeObserver(flowerArt).observe($("art"));render();flowerArt();
+  new ResizeObserver(flowerArt).observe($("art"));
+  new ResizeObserver(fxResize).observe($("fx"));
+  document.addEventListener("visibilitychange",fxStart);render();flowerArt();
 }
 try{setup();}catch(e){$("draw").disabled=true;note("無法載入活動："+e.message);}
 </script></body></html>

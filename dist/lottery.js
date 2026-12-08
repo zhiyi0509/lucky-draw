@@ -34,11 +34,13 @@ const Lottery = (() => {
   function key(code) {const c=parseCode(code);return c?c.prefix+":"+c.value:"";}
   function tail(code) {return parseCode(code)?.value??NaN;}
   function parseNumbers(text) {
-    const tokens=String(text).normalize("NFKC").trim().toUpperCase().split(/[\s,、，;；]+/u).filter(Boolean);
+    // 允許「TW00001 - TW00100」「TW00001至TW00100」等寫法。
+    const tokens=String(text).normalize("NFKC").trim().toUpperCase()
+      .replace(/\s*([-~～–—至到])\s*/gu,"-").split(/[\s,、，;；]+/u).filter(Boolean);
     const codes=[],seen=new Map();
     const add=code=>{const k=key(code);requireValue(!seen.has(k),"號碼重複："+(seen.get(k)===code?code:seen.get(k)+" 與 "+code));seen.set(k,code);codes.push(code);};
     for (const token of tokens) {
-      const m=/^([A-Z]*)(\d{1,9})(?:[-~～–]([A-Z]*)(\d{1,9}))?$/.exec(token);
+      const m=/^([A-Z]*)(\d{1,9})(?:-([A-Z]*)(\d{1,9}))?$/.exec(token);
       requireValue(m,"請使用會議編號、逗號或連續區間，例如 TW00001-TW00300, TW00305。");
       const prefix=m[1],start=Number(m[2]);
       requireValue(start>0,"號碼須大於 0："+token);
@@ -241,6 +243,22 @@ const Lottery = (() => {
     }
     s.roster=people.map(({number,name,district,branch})=>({number:canonical(s,[String(number).toUpperCase()])[0],name,district,branch}));
   }
+  // 匯入獎項清單。replace 為 true 時先刪除現有獎項（已開出的中獎紀錄保留，未開出的預留號碼釋出）。
+  function importPrizes(s,drafts,replace) {
+    requireValue(drafts.length,"清單中沒有獎項。");
+    const work={...s,prizes:s.prizes.map(p=>({...p,queue:[...(p.queue??[])]}))};
+    if(replace)for(const id of activeIds(work))removePrize(work,id);
+    work.selected=replace?-1:work.selected;
+    const ids=drafts.map(d=>{
+      try{
+        const id=savePrize(work,-1,d);
+        Object.assign(work.prizes[id],{unit:d.unit||"份",note:d.note??""});
+        return id;
+      }catch(e){throw Error((d.line?"第 "+d.line+" 列「"+(d.name||"未命名")+"」：":"")+e.message);}
+    });
+    s.prizes=work.prizes;s.selected=replace?ids[0]:(s.selected>=0?s.selected:ids[0]);s.batch=1;s.display="ready";
+    return ids;
+  }
   function person(s,code) {const k=key(code);return (s.roster??[]).find(p=>key(p.number)===k)??null;}
   // 舊版資料以純數字儲存，轉為字串編號。
   function migrate(s) {
@@ -254,6 +272,6 @@ const Lottery = (() => {
   }
   return {defaultBrand,initial,parseNumbers,remaining,available,sample,setPool,configure,draw,
     activeIds,savePrize,removePrize,drawRound,lookup,winners,voidAndRedraw,claim,unclaim,setRoster,awardedIn,
-    parseCode,key,resolve,person,migrate};
+    parseCode,key,resolve,person,migrate,importPrizes};
 })();
 if (typeof module!=="undefined") module.exports=Lottery;
