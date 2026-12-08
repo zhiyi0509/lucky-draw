@@ -192,3 +192,30 @@ test("舊版純數字資料自動轉換",()=>{
  const old={version:1,pool:[1,2,3],history:[{id:0,numbers:[2],voided:[2],numbers2:0,replaces:undefined}],prizes:[{queue:[3]}],roster:[{number:1}]};
  const s=L.migrate(old);assert.deepEqual(s.pool,["1","2","3"]);assert.deepEqual(s.history[0].numbers,["2"]);assert.deepEqual(s.prizes[0].queue,["3"]);assert.equal(s.roster[0].number,"1");
 });
+test("號碼池區間可含空格、至、到",()=>{
+ assert.equal(L.parseNumbers("TW00001 - TW00010").length,10);assert.equal(L.parseNumbers("TW00001至TW00010, TW00020到TW00021").length,12);
+ assert.equal(L.parseNumbers("ＴＷ００００１ － ＴＷ００００３")[2],"TW00003");
+});
+test("獎項清單匯入：取代或加在最後，抽法與尾數欄位，錯誤指出列號",async ()=>{
+ const s=L.initial();L.setPool(s,"TW00001-TW00100");s.batch=2;L.draw(s);const free=L.available(s)[0];
+ const rows=[["2026 獎項"],["獎品名稱","贊助者","名額","單位","抽法","尾數或預設號碼","備註"],
+  ["電視機","瑞珍",2,"台","","",""],["禮券","維剛","1,000","份","末兩碼",7,"每份千元"],["iPad","阿昭",1,"台","後台預設",free.toLowerCase(),""],["","","","","","",""],["待確認","某人","","","現場隨機","",""]];
+ const drafts=B.prizesFromRows(rows);assert.equal(drafts.length,4);assert.equal(drafts[1].endingText,"07");assert.equal(drafts[1].qty,1000);
+ const before=s.prizes.length;
+ L.importPrizes(s,drafts,true);
+ const active=L.activeIds(s).map(i=>s.prizes[i]);
+ assert.deepEqual(active.map(p=>p.name),["電視機","禮券","iPad","待確認"]);
+ assert.equal(s.prizes.length,before+4);assert.equal(s.history[0].name,"全聯 1,000 元禮券");assert.ok(s.prizes[0].deleted);
+ assert.deepEqual(active[1].endings,[7]);assert.equal(active[1].digitPlace,"lastTwo");assert.equal(active[1].note,"每份千元");assert.equal(active[0].unit,"台");
+ assert.deepEqual(active[2].queue,[free]);assert.equal(active[3].qty,0);assert.equal(s.selected,L.activeIds(s)[0]);
+ L.importPrizes(s,B.prizesFromRows([["獎品","贊助者","名額"],["加碼","大會",3]]),false);assert.equal(L.activeIds(s).length,5);
+ const snap=JSON.stringify(s);
+ assert.throws(()=>L.importPrizes(s,B.prizesFromRows([["獎品名稱","贊助者","名額","抽法","尾數或預設號碼"],["A","x",1,"",""],["B","y",1,"後台預設",s.history[0].numbers[0]]]),true),/第 3 列「B」/);
+ assert.equal(JSON.stringify(s),snap);
+ assert.throws(()=>B.prizesFromRows([["獎品名稱","贊助者","名額"],["A","x","兩個"]]),/第 2 列的名額/);
+ assert.throws(()=>B.prizesFromRows([["獎品名稱","贊助者","名額","抽法"],["A","x",1,"抽籤"]]),/無法辨識/);
+ assert.throws(()=>B.prizesFromRows([["獎品名稱","名額"],["A",1]]),/贊助/);
+ const again=B.prizesFromRows((await B.readXlsx(B.prizeTemplate(s)))["獎項設定"]);
+ assert.deepEqual(again.map(d=>[d.name,d.qty,d.mode]),L.activeIds(s).map(i=>[s.prizes[i].name,s.prizes[i].qty,s.prizes[i].mode]));
+ const fromBackup=await B.readPrizeTable(B.backupXlsx(s),"備份.xlsx");assert.equal(fromBackup[0][0],"獎品名稱");
+});

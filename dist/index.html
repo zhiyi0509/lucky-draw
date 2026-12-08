@@ -13,16 +13,16 @@
 <div class="heading"><div><div class="kicker"><i></i> <span data-event>2026 會員大會</span></div><h1>大會摸彩</h1></div>
 <div class="music-controls"><label for="track">開獎配樂</label><select id="track"><option value="festival">歡慶銅管 · 150 BPM</option><option value="dance">電音衝刺 · 160 BPM</option><option value="drums">勝利戰鼓 · 172 BPM</option></select><button class="outline music" id="music" aria-pressed="false">♫　背景音樂：關</button></div></div>
 <div class="layout"><article class="board"><div class="board-top"><div class="board-brand"><span class="seal" data-logo aria-hidden="true">❀</span><span data-brand>國際佛光會中華總會</span></div><span id="round"></span></div>
-<canvas id="art" aria-hidden="true"></canvas>
+<canvas id="art" aria-hidden="true"></canvas><div class="halo" aria-hidden="true"></div><div class="sweep" aria-hidden="true"></div>
 <div class="stage-body"><div class="ornament" aria-hidden="true">✧</div><h2 id="blessing">千喜萬福</h2><div class="prize-line" id="onPrize"></div>
 <div id="numbers" aria-live="polite"></div><div class="stage-status" id="stageStatus"></div>
 <button class="gold" id="draw"><span aria-hidden="true">✧</span> 千喜萬福</button></div>
-<div class="board-foot"><span data-brand>國際佛光會中華總會</span><span>✦</span><span data-event>2026 會員大會</span></div></article>
+<canvas id="fx" aria-hidden="true"></canvas><div class="board-foot"><span data-brand>國際佛光會中華總會</span><span>✦</span><span data-event>2026 會員大會</span></div></article>
 <aside class="catalog"><div class="catalog-head"><div class="over">PRIZE LIST</div><h2>摸彩獎項</h2><span class="total" id="total">15 項</span></div><div id="prizes" role="group" aria-label="選擇本輪獎項"></div></aside></div>
 <div class="control"><div><span class="label">本輪獎項</span><strong id="current"></strong></div><label>本輪名額 <input type="number" id="batch" min="1" max="100000" value="1"></label><span id="balance"></span><button class="text-button" id="editPrize">設定本獎項</button></div>
 <div class="control absent"><form id="voidForm" class="void-form"><label for="voidInput">中獎人未到場</label><input id="voidInput" autocomplete="off" autocapitalize="characters" placeholder="會議編號"><button class="outline">作廢並立即補抽</button></form><div class="health" id="health" aria-live="polite"></div></div>
 </section>
-<section id="settings" hidden><div class="heading"><div><div class="kicker"><i></i> 工作人員後台</div><h1>活動設定</h1></div></div>
+<section id="settings" hidden><div class="heading"><div><div class="kicker"><i></i> 工作人員後台　·　<span id="version"></span></div><h1>活動設定</h1></div></div>
 <div class="forms"><div class="settings-column"><form class="paper" id="brandForm"><h2>系統主題與 Logo</h2>
 <label>左上角主標題<input id="brandTitle" required maxlength="60"></label>
 <label>活動名稱<input id="brandEvent" required maxlength="60"></label>
@@ -30,7 +30,9 @@
 <label>左上角 Logo<input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
 <div class="logo-tools"><span class="seal" id="logoPreview" aria-label="Logo 預覽">❀</span><button type="button" class="outline" id="restoreLogo">使用預設圖樣</button></div>
 <button class="solid">儲存系統主題</button></form><form id="poolForm" class="paper"><h2>參加摸彩號碼</h2><p>輸入實際發出的會議編號，可混用區間及個別編號，也可有多種開頭。例如 TW00001-TW02000, TW02005, MY001-MY050。</p><label for="pool">有效號碼</label><textarea id="pool" rows="4" placeholder="請輸入本次實際參加的號碼"></textarea><p id="poolCount"></p><button class="solid">儲存號碼池</button></form></div>
-<form id="prizeForm" class="paper"><h2>獎項與抽法</h2><label for="pick">選擇編輯的獎項</label><select id="pick"></select><div class="prize-tools"><button type="button" class="outline" id="addPrize">新增獎項</button><button type="button" class="text-button" id="deletePrize">刪除此獎項</button></div>
+<form id="prizeForm" class="paper"><h2>獎項與抽法</h2>
+<div class="import-box"><p>可用 Excel 或 CSV 一次匯入全部獎項。欄位：獎品名稱、贊助者、名額，可另加單位、抽法（現場隨機／後台預設／末一碼／末兩碼）、尾數或預設號碼、備註。</p>
+<div class="prize-tools"><button type="button" class="outline" id="importPrizes">匯入獎項清單</button><button type="button" class="text-button" id="exportPrizes">下載目前獎項（可當範本）</button></div><input id="prizeFile" type="file" accept=".xlsx,.csv,.txt" hidden></div><label for="pick">選擇編輯的獎項</label><select id="pick"></select><div class="prize-tools"><button type="button" class="outline" id="addPrize">新增獎項</button><button type="button" class="text-button" id="deletePrize">刪除此獎項</button></div>
 <div class="pair"><label>獎品名稱<input id="prizeName" required maxlength="100"></label><label>贊助者<input id="sponsor" required maxlength="50"></label></div>
 <label>總名額（填 0 表示待確認）<input id="quantity" type="number" min="0" max="100000" required></label><p id="note"></p>
 <fieldset class="draw-modes" id="mode"><legend>抽獎方式</legend>
@@ -61,5 +63,8 @@
 <section id="claim" hidden><div class="heading"><div><div class="kicker"><i></i> 兌獎區</div><h1>兌獎核對</h1></div><button class="outline" id="exportBranch">下載分會中獎名單</button></div>
 <div class="paper claim-box"><form id="claimForm"><label for="claimInput">會議編號</label><div class="history-search"><input id="claimInput" autocomplete="off" autocapitalize="characters" placeholder="例如 TW00027，或只輸入 27"><button class="solid">查詢</button></div></form>
 <div id="claimResult" aria-live="polite"></div><p id="claimStats" role="status"></p></div></section>
-</main><button id="fullscreen" hidden>全螢幕投影</button><div role="status" id="notice" hidden></div>
+</main>
+<dialog id="importDialog" aria-labelledby="importTitle"><form method="dialog"><h2 id="importTitle">匯入獎項清單</h2><p id="importSummary"></p><ol id="importPreview"></ol>
+<div class="dialog-actions"><button class="solid" value="replace">取代現有獎項</button><button class="outline" value="append">加在現有獎項後面</button><button class="text-button" value="cancel">取消</button></div>
+<p class="dialog-note">取代時，已開出的中獎紀錄會保留；尚未開出的預留號碼會釋出。</p></form></dialog><button id="fullscreen" hidden>全螢幕投影</button><div role="status" id="notice" hidden></div>
 </body></html>
