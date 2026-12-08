@@ -161,3 +161,11 @@ body:not(.projecting){background:radial-gradient(1200px 500px at 50% -120px,#f6e
 .projecting .results .winner{font-size:clamp(32px,min(5.5vw,10vh),110px)}
 .projecting .results .winner.only{font-size:clamp(56px,min(12vw,16vh),240px)}
 .projecting .stage-status{margin:.4em 0 .7em}
+/* 中獎號碼球從投球口彈出 */
+.pop-layer{position:absolute;left:50%;top:6px;width:0;height:0;z-index:6;pointer-events:none}
+.pop-ball{position:absolute;left:0;top:0;border-radius:50%;display:grid;place-items:center;opacity:0;
+  background:radial-gradient(circle at 34% 30%,#fff 0 8%,#ffe9a8 22%,#f1bd52 55%,#b97a1f 100%);
+  box-shadow:0 0 0 3px rgba(255,240,200,.65),0 0 36px rgba(var(--glow),.9),0 10px 20px rgba(30,0,10,.5)}
+.pop-ball span{display:grid;place-items:center;width:74%;height:46%;border-radius:999px;background:#fffaf0;color:#5e1830;
+  font:700 calc(1em) Georgia,serif;letter-spacing:.02em;box-shadow:inset 0 1px 3px rgba(120,70,20,.35)}
+.drum{overflow:visible}
