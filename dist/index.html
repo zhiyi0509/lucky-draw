@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#701d30"><title>千喜萬福｜中華總會會員大會摸彩</title>
-<link rel="stylesheet" href="style.css"><script defer src="lottery.js"></script><script defer src="app.js"></script>
+<link rel="stylesheet" href="style.css"><script defer src="lottery.js"></script><script defer src="backup.js"></script><script defer src="app.js"></script>
 </head><body>
 <header class="mast"><div class="brand"><span class="seal" data-logo aria-hidden="true">❀</span><div><strong data-brand>國際佛光會中華總會</strong><small data-event>2026 會員大會</small></div></div>
-<nav aria-label="主導覽"><button data-view="stage" class="active">抽獎舞台</button><button data-view="settings">活動設定</button><button data-view="history">中獎紀錄</button></nav>
+<nav aria-label="主導覽"><button data-view="stage" class="active">抽獎舞台</button><button data-view="settings">活動設定</button><button data-view="history">中獎紀錄</button><button data-view="claim">兌獎核對</button></nav>
 <button class="outline project" id="project"><span aria-hidden="true">▣</span> 開啟投影</button></header>
 <main>
 <section id="stage">
@@ -20,6 +20,7 @@
 <div class="board-foot"><span data-brand>國際佛光會中華總會</span><span>✦</span><span data-event>2026 會員大會</span></div></article>
 <aside class="catalog"><div class="catalog-head"><div class="over">PRIZE LIST</div><h2>摸彩獎項</h2><span class="total" id="total">15 項</span></div><div id="prizes" role="group" aria-label="選擇本輪獎項"></div></aside></div>
 <div class="control"><div><span class="label">本輪獎項</span><strong id="current"></strong></div><label>本輪名額 <input type="number" id="batch" min="1" max="100000" value="1"></label><span id="balance"></span><button class="text-button" id="editPrize">設定本獎項</button></div>
+<div class="control absent"><form id="voidForm" class="void-form"><label for="voidInput">中獎人未到場</label><input id="voidInput" inputmode="numeric" autocomplete="off" placeholder="輸入券號"><button class="outline">作廢並立即補抽</button></form><div class="health" id="health" aria-live="polite"></div></div>
 </section>
 <section id="settings" hidden><div class="heading"><div><div class="kicker"><i></i> 工作人員後台</div><h1>活動設定</h1></div></div>
 <div class="forms"><div class="settings-column"><form class="paper" id="brandForm"><h2>系統主題與 Logo</h2>
@@ -42,9 +43,23 @@
 <input id="endingDigits" type="text" autocomplete="off" aria-describedby="endingHint" placeholder="例如 1、5、0">
 <p id="endingHint"></p></div>
 <div id="presets" hidden><label for="queue">尚待開出的號碼（依輸入順序揭曉）</label><textarea rows="3" id="queue"></textarea><div class="pair generate"><label>隨機產生個數<input type="number" min="1" max="100000" value="1" id="generateCount"></label><button type="button" class="outline" id="generate">加入隨機號碼</button></div><p>儲存後即為此獎項預留。切回現場隨機並儲存會釋出剩餘預留號碼。</p></div>
-<button class="solid" id="savePrize">儲存獎項設定</button></form></div></section>
+<button class="solid" id="savePrize">儲存獎項設定</button></form></div>
+<div class="forms tools">
+<div class="paper"><h2>參加名單</h2><p>匯入 Excel 或 CSV。第一列為欄位名稱：抽獎號碼、姓名、督導區、分會。名單只存在這台電腦，用於兌獎核對與分會名單，不會上傳到網路。</p>
+<input id="rosterFile" type="file" accept=".xlsx,.csv,.txt" hidden><p id="rosterCount"></p><button class="solid" type="button" id="importRoster">匯入名單檔案</button></div>
+<div class="paper"><h2>資料備份</h2><p>設定一次後，每次開獎、作廢補抽或登記領獎，系統都會自動覆寫同一個 Excel 備份檔。活動進行中請勿用 Excel 開啟該檔案。</p>
+<p class="health-line" id="autoStatus"></p><button class="solid" type="button" id="pickAuto">設定自動備份檔</button>
+<div class="prize-tools backup-tools"><button class="outline" type="button" id="exportBackup">另存一份備份</button><button class="outline" type="button" id="importBackup">從備份檔還原</button></div><input id="backupFile" type="file" accept=".xlsx" hidden></div>
+<form class="paper" id="onlineForm"><h2>線上中獎查詢</h2><p>連結 Google 試算表後，每輪開獎會自動上傳「券號＋獎品」，參與者掃 QR code 即可查詢。姓名、督導區、分會不會上傳。設定方式請見說明文件。</p>
+<label>Google Apps Script 網址<input id="onlineUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
+<label>上傳密碼<input id="onlineToken" type="password" autocomplete="off"></label>
+<p class="health-line" id="onlineStatus"></p><div class="prize-tools"><button class="solid">儲存並立即同步</button><a class="text-button" id="onlineOpen" target="_blank" rel="noopener" hidden>開啟查詢頁</a></div></form>
+</div></section>
 <section id="history" hidden><div class="heading"><div><div class="kicker"><i></i> <span data-event>2026 會員大會</span></div><h1>中獎紀錄</h1></div><button class="outline" id="export">下載 CSV</button></div>
 <div class="paper"><label for="historySearch">搜尋中獎號碼</label><div class="history-search"><input id="historySearch" type="search" inputmode="numeric" autocomplete="off" placeholder="輸入完整券號，例如 0027 或 27"><button class="outline" id="clearSearch" type="button">清除搜尋</button></div>
-<p id="historyCount" role="status"></p><div id="rows"></div></div><details class="clear"><summary>彩排後清除紀錄</summary><p>清除所有中獎紀錄與預設號碼，保留獎項及參加號碼。請先下載留存。</p><button class="outline" id="reset">清除彩排紀錄與預設號碼</button></details></section>
+<p id="historyCount" role="status"></p><div id="rows"></div></div><details class="clear"><summary>彩排後清除紀錄</summary><p>清除所有中獎紀錄、領獎登記與預設號碼，保留獎項、參加號碼及名單。請先下載留存。</p><button class="outline" id="reset">清除彩排紀錄與預設號碼</button></details></section>
+<section id="claim" hidden><div class="heading"><div><div class="kicker"><i></i> 兌獎區</div><h1>兌獎核對</h1></div><button class="outline" id="exportBranch">下載分會中獎名單</button></div>
+<div class="paper claim-box"><form id="claimForm"><label for="claimInput">摸彩券號碼</label><div class="history-search"><input id="claimInput" inputmode="numeric" autocomplete="off" placeholder="輸入券號，例如 0027"><button class="solid">查詢</button></div></form>
+<div id="claimResult" aria-live="polite"></div><p id="claimStats" role="status"></p></div></section>
 </main><button id="fullscreen" hidden>全螢幕投影</button><div role="status" id="notice" hidden></div>
 </body></html>

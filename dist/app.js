@@ -22,7 +22,11 @@ function read(){
   if(!raw)return Lottery.initial();
   const data=JSON.parse(raw);
   if(data.version!==1||!Array.isArray(data.history)||!Array.isArray(data.prizes))throw Error("活動資料無法讀取，請保留此瀏覽器資料。");
+  return withDefaults(data);
+}
+function withDefaults(data){
   data.brand={...Lottery.defaultBrand,...data.brand};
+  data.roster??=[];data.claims??={};data.online={url:"",token:"",...data.online};
   return data;
 }
 function note(message){const box=$("notice");box.textContent=message;box.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>box.hidden=true,5500);}
@@ -37,15 +41,16 @@ async function change(fn,success,onError=note){
       if(busy(fresh))throw Error("本輪正在揭曉，請稍候。");
       fn(fresh);fresh.rev++;localStorage.setItem(KEY,JSON.stringify(fresh));state=fresh;
     });
-    render();if(success)note(success);return true;
+    render();afterSave();if(success)note(typeof success==="function"?success():success);return true;
   }catch(e){onError(e.message);return false;}finally{pending=false;}
 }
 function show(v){
   if(projection)return;
-  view=v;for(const id of ["stage","settings","history"])$(id).hidden=id!==v;
+  view=v;for(const id of ["stage","settings","history","claim"])$(id).hidden=id!==v;
   document.querySelectorAll("[data-view]").forEach(b=>{const active=b.dataset.view===v;b.classList.toggle("active",active);b.setAttribute("aria-current",active?"page":"false");});
   if(v==="settings"){editId=state.selected;loadSettings();}
   if(v==="history")historyView();
+  if(v==="claim"){claimView();$("claimInput").focus();}
 }
 function setLogo(node,logo) {
   if(node.dataset.src===logo)return;
@@ -82,6 +87,7 @@ function loadSettings(){
   $("brandTitle").value=brand.title;$("brandEvent").value=brand.event;$("palette").value=brand.palette;
   logoSerial++;logoLoading=false;logoDraft=brand.logo;$("logoFile").value="";setLogo($("logoPreview"),logoDraft);
   editRev=state.rev;$("pool").value=state.poolText;
+  $("onlineUrl").value=state.online.url;$("onlineToken").value=state.online.token;rosterInfo();
   $("poolCount").textContent="已儲存 "+state.pool.length.toLocaleString()+" 個有效號碼";
   const ids=Lottery.activeIds(state);
   const options=ids.map((id,i)=>{const p=state.prizes[id];const o=el("option","",String(i+1).padStart(2,"0")+"　"+p.sponsor+"｜"+p.name);o.value=id;return o;});
@@ -200,11 +206,11 @@ function historyView(){
   const ticket=Number(query);
   const rounds=state.history;
   let shown=rounds;
-  if(searching)shown=valid?rounds.filter(r=>r.numbers.includes(ticket)):[];
+  if(searching)shown=valid?rounds.filter(r=>r.numbers.includes(ticket)||r.replaces===ticket):[];
   let summary;
   if(!searching){
-    const total=rounds.reduce((a,r)=>a+r.numbers.length,0);
-    summary=rounds.length?"已完成 "+rounds.length+" 輪，共 "+total+" 個中獎號碼。":"尚無中獎紀錄。";
+    const total=Lottery.winners(state).length,voided=rounds.reduce((a,r)=>a+(r.voided?.length??0),0);
+    summary=rounds.length?"已完成 "+rounds.length+" 輪，共 "+total+" 個有效中獎號碼"+(voided?"，另有 "+voided+" 個已作廢":"")+"。":"尚無中獎紀錄。";
   }else if(!valid){
     summary="請輸入 1 至 999999 的完整券號。";
   }else{
@@ -216,14 +222,180 @@ function historyView(){
   $("rows").replaceChildren(...shown.slice().reverse().map(r=>{
     const record=el("article","record");
     const when=new Date(r.time).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
-    const numbers=searching?[ticket]:r.numbers;
+    const numbers=searching?r.numbers.filter(n=>n===ticket):r.numbers;
     const group=el("div","record-numbers");
-    for(const n of numbers)group.append(el("span","",format(n)));
-    record.append(el("strong","","第 "+r.round+" 輪　"+r.name),el("small","",r.sponsor+" 贊助　·　"+modeLabel(r)+"　·　"+when),group);
+    for(const n of numbers){
+      const voided=r.voided?.includes(n),claimed=!voided&&state.claims[n];
+      const span=el("span",voided?"voided":claimed?"claimed":"",format(n));
+      if(voided||claimed)span.append(el("small","",voided?"已作廢":"已領取"));
+      group.append(span);
+    }
+    record.append(el("strong","","第 "+r.round+" 輪　"+r.name),el("small","",r.sponsor+" 贊助　·　"+modeLabel(r)+"　·　"+when));
+    if(r.replaces)record.append(el("small","redraw","補抽，取代已作廢的 "+format(r.replaces)));
+    record.append(group);
     return record;
   }));
+  const hit=searching&&valid?Lottery.lookup(state,ticket):null;
+  if(hit&&!hit.voided&&!state.claims[ticket]){
+    const b=el("button","outline void-one","作廢 "+format(ticket)+" 並立即補抽");b.type="button";b.onclick=()=>voidTicket(ticket);
+    $("rows").prepend(b);
+  }
 }
-function render(){renderStage();if(!projection){list();sendStage();}if(view==="history")historyView();}
+function ticketOf(text){
+  const t=String(text).normalize("NFKC").trim();
+  return /^\d{1,6}$/.test(t)&&Number(t)>0?Number(t):null;
+}
+async function voidTicket(ticket){
+  const hit=Lottery.lookup(state,ticket);
+  if(!hit){note("查無 "+format(ticket)+" 的中獎紀錄。");return false;}
+  if(hit.voided){note(format(ticket)+" 已作廢。");return false;}
+  const p=state.prizes[hit.round.id];
+  if(!confirm("作廢 "+format(ticket)+"（"+hit.round.name+"）並立即補抽 1 名？\n作廢的號碼整場不能再中獎。"))return false;
+  let replacement="";
+  if(p?.mode==="preset"){
+    const next=p.queue[0];
+    replacement=prompt("「"+p.name+"」是後台預設號碼獎項，請輸入補上的號碼：",next?format(next):"");
+    if(replacement===null)return false;
+  }
+  let result;
+  return change(s=>{result=Lottery.voidAndRedraw(s,ticket,replacement);},()=>"已作廢 "+format(ticket)+"，補抽結果："+result.numbers.map(format).join("、"));
+}
+function claimView(){
+  const input=$("claimInput").value,ticket=ticketOf(input),box=$("claimResult");
+  const winners=Lottery.winners(state),claimed=winners.filter(w=>state.claims[w.number]).length;
+  $("claimStats").textContent="已領取 "+claimed+" / 有效中獎 "+winners.length+" 份"+(state.roster.length?"":"　·　尚未匯入參加名單");
+  if(!input.trim()){box.replaceChildren();return;}
+  if(ticket===null){box.replaceChildren(el("p","","請輸入 1 至 999999 的券號。"));return;}
+  const person=state.roster.find(p=>p.number===ticket),hit=Lottery.lookup(state,ticket),claimedAt=state.claims[ticket];
+  const card=el("div","claim-card");
+  card.append(el("div","claim-number",format(ticket)));
+  const who=el("div","claim-person",person?person.name||"（未填姓名）":state.roster.length?"名單中查無此號碼":"");
+  if(person)who.append(el("small","",[person.district,person.branch].filter(Boolean).join("　·　")));
+  card.append(who);
+  if(!hit){card.classList.add("lose");card.append(el("div","claim-status","未中獎"));}
+  else if(hit.voided){card.classList.add("warn");card.append(el("div","claim-status","此號碼已作廢，不可領獎"));}
+  else{
+    const r=hit.round;
+    card.classList.add(claimedAt?"warn":"win");
+    card.append(el("div","claim-status",claimedAt?"已於 "+new Date(claimedAt).toLocaleTimeString("zh-TW",{hour12:false,hour:"2-digit",minute:"2-digit"})+" 領取過，請勿重複發獎":"中獎：" +r.name),
+      el("p","",(claimedAt?"獎品："+r.name+"　·　":"")+r.sponsor+" 贊助　·　第 "+r.round+" 輪"));
+    const b=el("button",claimedAt?"text-button":"solid",claimedAt?"取消領取登記":"確認領取");b.type="button";
+    b.onclick=async ()=>{
+      if(claimedAt&&!confirm("取消 "+format(ticket)+" 的領取登記？"))return;
+      if(await change(s=>claimedAt?Lottery.unclaim(s,ticket):Lottery.claim(s,ticket),claimedAt?"已取消領取登記。":"已登記 "+format(ticket)+" 領取。"))$("claimInput").select();
+    };
+    card.append(b);
+  }
+  box.replaceChildren(card);
+}
+function rosterInfo(){
+  const n=state.roster.length,pool=new Set(state.pool),outside=state.roster.filter(p=>!pool.has(p.number)).length;
+  $("rosterCount").textContent=n?"已匯入 "+n.toLocaleString()+" 人"+(state.pool.length&&outside?"；其中 "+outside+" 個號碼不在號碼池內":""):"尚未匯入名單";
+}
+function download(bytes,name,type){
+  const a=el("a");a.href=URL.createObjectURL(new Blob([bytes],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+const XLSX_TYPE="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const stamp=()=>new Date().toLocaleString("sv-SE",{timeZone:"Asia/Taipei"}).replace(/[-: ]/g,"").slice(0,12);
+async function pickFile(input){
+  return new Promise(resolve=>{input.value="";input.onchange=()=>resolve(input.files[0]??null);input.click();});
+}
+// ---- 自動備份：覆寫同一個 Excel 檔（Chrome／Edge 的檔案存取功能） ----
+const auto={handle:null,status:"none",saved:0,message:"",dirty:false,chain:Promise.resolve()};
+function handleStore(mode,fn){
+  return new Promise((resolve,reject)=>{
+    const open=indexedDB.open("blia-lottery-files",1);
+    open.onupgradeneeded=()=>open.result.createObjectStore("handles");
+    open.onerror=()=>reject(open.error);
+    open.onsuccess=()=>{const db=open.result,tx=db.transaction("handles",mode),req=fn(tx.objectStore("handles"));
+      tx.oncomplete=()=>{db.close();resolve(req.result);};tx.onerror=()=>{db.close();reject(tx.error);};};
+  });
+}
+async function loadAutoBackup(){
+  if(!window.showSaveFilePicker){auto.status="unsupported";renderHealth();return;}
+  try{
+    const handle=await handleStore("readonly",store=>store.get("auto"));
+    if(handle){auto.handle=handle;auto.status=await handle.queryPermission({mode:"readwrite"})==="granted"?"ok":"permission";}
+  }catch{auto.status="none";}
+  renderHealth();
+}
+async function pickAutoBackup(){
+  if(!window.showSaveFilePicker){note("此瀏覽器不支援自動備份，請改用 Chrome 或 Edge。");return;}
+  try{
+    const handle=await showSaveFilePicker({suggestedName:"摸彩自動備份.xlsx",types:[{description:"Excel 活頁簿",accept:{[XLSX_TYPE]:[".xlsx"]}}]});
+    await handleStore("readwrite",store=>store.put(handle,"auto"));
+    auto.handle=handle;auto.status="ok";scheduleBackup();await auto.chain;
+    if(auto.status==="ok")note("已設定自動備份檔："+handle.name);
+  }catch(e){if(e.name!=="AbortError")note("無法設定自動備份檔："+e.message);}
+}
+async function resumeAutoBackup(){
+  try{
+    if(await auto.handle.requestPermission({mode:"readwrite"})==="granted"){auto.status="ok";scheduleBackup();}
+  }catch(e){note("無法啟用自動備份："+e.message);}
+  renderHealth();
+}
+function scheduleBackup(){
+  if(projection)return;
+  auto.dirty=true;
+  auto.chain=auto.chain.then(async ()=>{
+    if(!auto.dirty||!auto.handle||auto.status==="permission")return;
+    auto.dirty=false;
+    try{
+      const writer=await auto.handle.createWritable();
+      await writer.write(Backup.backupXlsx(state));await writer.close();
+      auto.status="ok";auto.saved=Date.now();
+    }catch(e){
+      auto.status=e.name==="NotAllowedError"?"permission":"error";
+      auto.message=e.name==="NoModificationAllowedError"||e.name==="InvalidStateError"?"備份檔可能正被 Excel 開啟，請關閉後再試。":e.message;
+      auto.dirty=true;
+    }
+    renderHealth();
+  });
+}
+// ---- 線上查詢：把「券號＋獎品」上傳到 Google 試算表 ----
+const sync={status:"off",time:0,message:"",dirty:false,timer:0,chain:Promise.resolve()};
+function scheduleSync(delay=300){
+  if(projection)return;
+  if(!state.online.url){sync.status="off";renderHealth();return;}
+  sync.dirty=true;clearTimeout(sync.timer);
+  sync.timer=setTimeout(()=>{sync.chain=sync.chain.then(runSync);},delay);
+}
+async function runSync(){
+  if(!sync.dirty||!state.online.url)return;
+  sync.dirty=false;sync.status="syncing";renderHealth();
+  const payload={token:state.online.token,title:state.brand.title+"　"+state.brand.event,
+    winners:Lottery.winners(state).map(w=>[format(w.number),w.round.name])};
+  try{
+    const res=await fetch(state.online.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)});
+    const data=await res.json().catch(()=>{throw Error("Google 回應無法辨識，請確認網址與部署設定。");});
+    if(!data.ok)throw Error(data.error||"上傳失敗");
+    sync.status="ok";sync.time=Date.now();
+  }catch(e){
+    sync.status="error";sync.message=e.message==="Failed to fetch"?"網路連線失敗":e.message;
+    if(!sync.dirty)scheduleSync(15000); // 網路中斷時每 15 秒重試
+  }
+  renderHealth();
+}
+function afterSave(){scheduleBackup();scheduleSync();}
+function renderHealth(){
+  if(projection)return;
+  const clock=t=>new Date(t).toLocaleTimeString("zh-TW",{hour12:false});
+  const backup={none:["bad","自動備份未設定"],unsupported:["bad","此瀏覽器不支援自動備份"],permission:["bad","自動備份已暫停，請按「啟用」"],
+    error:["bad","自動備份失敗："+auto.message],ok:["ok",auto.saved?"已自動備份 "+clock(auto.saved):"自動備份已啟用"]}[auto.status];
+  const online={off:["","線上查詢未設定"],syncing:["","線上查詢同步中…"],error:["bad","線上查詢同步失敗："+sync.message+"（自動重試中）"],
+    ok:["ok","線上查詢已同步 "+clock(sync.time)]}[sync.status];
+  const item=([cls,text],action)=>{
+    const span=el("span",cls);span.append(el("i"),text);
+    if(action){const b=el("button","outline",action[0]);b.type="button";b.onclick=action[1];span.append(b);}
+    return span;
+  };
+  const backupAction=auto.status==="permission"?["啟用",resumeAutoBackup]:auto.status==="none"?["設定",pickAutoBackup]:auto.status==="error"?["重試",()=>scheduleBackup()]:null;
+  $("health").replaceChildren(item(backup,backupAction),item(online));
+  for(const [id,[cls,text]] of [["autoStatus",backup],["onlineStatus",online]]){$(id).className="health-line "+cls;$(id).replaceChildren(el("i"),"　"+text);}
+  $("pickAuto").textContent=auto.handle?"更換自動備份檔":"設定自動備份檔";
+  const link=$("onlineOpen");link.hidden=!state.online.url;if(state.online.url)link.href=state.online.url;
+}
+function render(){renderStage();if(!projection){list();sendStage();renderHealth();}if(view==="history")historyView();if(view==="claim")claimView();if(view==="settings")rosterInfo();}
 function flowerArt(){
   const c=$("art"),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
   const scale=Math.min(devicePixelRatio||1,2);c.width=w*scale;c.height=h*scale;
@@ -382,11 +554,7 @@ function switchTrack(){
   if(busy(state))playDrawCue(state.history.at(-1));
 }
 function exportCsv(){
-  const rows=[["輪次","獎品","贊助者","摸彩券號碼","抽法","開獎時間（臺北）"]];
-  for(const r of state.history)for(const n of r.numbers)rows.push([r.round,r.name,r.sponsor,format(n),modeLabel(r),new Date(r.time).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false})]);
-  const cell=value=>{let t=String(value);if(/^[=+@\-\t\r]/.test(t))t="'"+t;return '"'+t.replaceAll('"','""')+'"';};
-  const blob=new Blob(["\uFEFF"+rows.map(row=>row.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
-  const a=el("a");a.href=URL.createObjectURL(blob);a.download="2026會員大會中獎紀錄.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  download(Backup.csv(Backup.winnerRows(state)),"2026會員大會中獎紀錄.csv","text/csv;charset=utf-8");
 }
 function setup(){
   state=read();
@@ -468,9 +636,45 @@ function setup(){
   $("historySearch").oninput=historyView;
   $("clearSearch").onclick=()=>{$("historySearch").value="";historyView();$("historySearch").focus();};
   $("export").onclick=exportCsv;
-  $("reset").onclick=()=>{const rev=state.rev;if(prompt("確定清除全部中獎紀錄與預設號碼？請輸入「清除彩排」確認。")==="清除彩排")change(s=>{if(s.rev!==rev)throw Error("活動已更新，請重新確認再清除。");s.history=[];s.prizes.forEach(p=>p.queue=[]);s.display="ready";s.batch=1;},"已清除彩排紀錄與預設號碼。");};
+  $("reset").onclick=()=>{const rev=state.rev;if(prompt("確定清除全部中獎紀錄、領獎登記與預設號碼？請輸入「清除彩排」確認。")==="清除彩排")change(s=>{if(s.rev!==rev)throw Error("活動已更新，請重新確認再清除。");s.history=[];s.claims={};s.prizes.forEach(p=>p.queue=[]);s.display="ready";s.batch=1;},"已清除彩排紀錄、領獎登記與預設號碼。");};
+  $("voidForm").onsubmit=async e=>{
+    e.preventDefault();const ticket=ticketOf($("voidInput").value);
+    if(ticket===null){note("請輸入要作廢的券號。");return;}
+    if(await voidTicket(ticket))$("voidInput").value="";
+  };
+  $("claimForm").onsubmit=e=>{e.preventDefault();claimView();$("claimInput").select();};
+  $("claimInput").oninput=()=>{if(!$("claimInput").value.trim())claimView();};
+  $("exportBranch").onclick=()=>download(Backup.writeXlsx([{name:"依分會中獎名單",rows:Backup.branchRows(state),widths:[12,14,12,10,28,12,7,9]}]),"分會中獎名單_"+stamp()+".xlsx",XLSX_TYPE);
+  $("importRoster").onclick=async ()=>{
+    const file=await pickFile($("rosterFile"));if(!file)return;
+    try{
+      const people=Backup.rosterFromRows(await Backup.readTable(new Uint8Array(await file.arrayBuffer()),file.name));
+      if(state.roster.length&&!confirm("以「"+file.name+"」的 "+people.length+" 人取代目前名單？"))return;
+      if(await change(s=>Lottery.setRoster(s,people),"已匯入 "+people.length.toLocaleString()+" 人的參加名單。"))editRev=state.rev;
+    }catch(err){note("無法匯入名單："+err.message);}
+  };
+  $("pickAuto").onclick=pickAutoBackup;
+  $("exportBackup").onclick=()=>download(Backup.backupXlsx(state),"摸彩備份_"+stamp()+".xlsx",XLSX_TYPE);
+  $("importBackup").onclick=async ()=>{
+    const file=await pickFile($("backupFile"));if(!file)return;
+    try{
+      const data=await Backup.restoreXlsx(new Uint8Array(await file.arrayBuffer()));
+      const rounds=data.history.length;
+      if(!confirm("用「"+file.name+"」還原？\n備份內有 "+rounds+" 輪開獎紀錄。目前這台電腦上的活動資料會被完全取代。"))return;
+      await change(s=>{const rev=s.rev;for(const k of Object.keys(s))delete s[k];Object.assign(s,withDefaults(data),{rev,display:"ready"});},"已從備份還原，共 "+rounds+" 輪開獎紀錄。");
+      loadSettings();
+    }catch(err){note("無法還原："+err.message);}
+  };
+  $("onlineForm").onsubmit=async e=>{
+    e.preventDefault();
+    const url=$("onlineUrl").value.trim(),token=$("onlineToken").value;
+    if(url&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)){note("請貼上 Google Apps Script 部署後的網址，結尾應為 /exec。");return;}
+    if(url&&!token){note("請填寫上傳密碼。");return;}
+    if(await change(s=>{revision(s);s.online={url,token};},url?"已儲存，正在同步。":"已關閉線上查詢。"))editRev=state.rev;
+  };
   window.addEventListener("storage",e=>{if((e.key===KEY||e.key===null) && !(projection && window.opener)){try{state=read();render();}catch(err){note(err.message);}}});
   window.addEventListener("pageshow",()=>{try{state=read();render();if(projection&&window.opener)window.opener.postMessage({type:"blia-stage-ready"},location.protocol==="file:"?"*":location.origin);}catch(err){note(err.message);}});
+  if(!projection){loadAutoBackup();scheduleSync();}
   new ResizeObserver(fitNumbers).observe($("numbers"));
   new ResizeObserver(flowerArt).observe($("art"));render();flowerArt();
 }

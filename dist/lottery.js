@@ -21,6 +21,7 @@ const Lottery = (() => {
   const defaultBrand={title:"國際佛光會中華總會",event:"2026 會員大會",logo:"",palette:"plum"};
   function initial() {
     return {brand:{...defaultBrand},version:1, rev:0, poolText:"", pool:[], selected:0, batch:1, history:[], display:"ready",
+      roster:[], claims:{}, online:{url:"",token:""},
       prizes:catalog.map(([sponsor,name,qty,unit,note]) => ({sponsor,name,qty,unit,note,mode:"live",queue:[]}))};
   }
   function requireValue(ok, msg) { if (!ok) throw Error(msg); }
@@ -37,8 +38,11 @@ const Lottery = (() => {
     }
     return [...seen];
   }
+  // 作廢的號碼仍留在紀錄中，因此整場不能再中獎，但不佔用獎項名額。
   function used(s) {return new Set(s.history.flatMap(r=>r.numbers));}
-  function remaining(s,id) {return s.prizes[id].qty - s.history.filter(r=>r.id===id).reduce((a,r)=>a+r.numbers.length,0);}
+  function voidedIn(r) {return r.voided??[];}
+  function awardedIn(r) {const v=voidedIn(r);return r.numbers.length-v.length;}
+  function remaining(s,id) {return s.prizes[id].qty - s.history.filter(r=>r.id===id).reduce((a,r)=>a+awardedIn(r),0);}
   function available(s,except=-1) {
     const excluded=used(s);
     s.prizes.forEach((p,i)=>{if(i!==except)p.queue.forEach(n=>excluded.add(n));});
@@ -110,6 +114,7 @@ const Lottery = (() => {
       numbers=sample(candidates,count);
     }
     const r={id,name:p.name,sponsor:p.sponsor,mode:p.mode,numbers,time:now,round:s.history.length+1};
+    if(s.redrawOf)r.replaces=s.redrawOf;
     if(p.mode==="ending"){
       r.endings=[...p.endings];
       r.digitPlace=p.digitPlace??"ones";
@@ -154,7 +159,62 @@ const Lottery = (() => {
     s.display=next.display;
     return result;
   }
+  // 找出某張券目前有效的中獎紀錄；作廢的券回傳 {voided:true}。
+  function lookup(s,ticket) {
+    for(const r of s.history){
+      if(!r.numbers.includes(ticket))continue;
+      return voidedIn(r).includes(ticket)?{round:r,voided:true}:{round:r,voided:false};
+    }
+    return null;
+  }
+  function winners(s) {
+    return s.history.flatMap(r=>r.numbers.filter(n=>!voidedIn(r).includes(n)).map(n=>({number:n,round:r})));
+  }
+  // 中獎人未到場：作廢該號碼並立即補抽同一獎項。預設號碼獎項須由工作人員指定補上的號碼。
+  function voidAndRedraw(s,ticket,replacement,now=Date.now()) {
+    const hit=lookup(s,ticket);
+    requireValue(hit,"此號碼沒有中獎紀錄。");
+    requireValue(!hit.voided,"此號碼已作廢。");
+    requireValue(!(s.claims??{})[ticket],"此號碼已領獎，不能作廢。請先取消領取。");
+    const r=hit.round,id=r.id,p=s.prizes[id];
+    requireValue(p && !p.deleted,"此獎項已刪除，無法補抽。");
+    let pick=null;
+    if(p.mode==="preset"){
+      const picks=parseNumbers(String(replacement??""));
+      requireValue(picks.length===1,"請輸入一個補上的號碼。");
+      requireValue(new Set(available(s,id)).has(picks[0]),"補上的號碼須在號碼池內，且未中獎、未作廢、未被其他獎項預留。");
+      pick=picks[0];
+    }
+    // 以副本試抽，失敗時原資料完全不變。
+    const history=s.history.map(h=>h===r?{...h,voided:[...voidedIn(h),ticket]}:h);
+    const prizes=s.prizes.map((q,i)=>i===id&&pick!==null?{...q,queue:[pick]}:q);
+    const temp={...s,history,prizes,selected:id,batch:1,redrawOf:ticket};
+    const result=draw(temp,now);
+    if(pick!==null)p.queue=p.queue.filter(q=>q!==pick);
+    s.history=history;s.selected=id;s.batch=1;s.display=temp.display;
+    return result;
+  }
+  function claim(s,ticket,now=Date.now()) {
+    const hit=lookup(s,ticket);
+    requireValue(hit && !hit.voided,"此號碼沒有有效的中獎紀錄。");
+    s.claims=s.claims??{};
+    requireValue(!s.claims[ticket],"此號碼已領取過獎品。");
+    s.claims[ticket]=now;
+  }
+  function unclaim(s,ticket) {
+    requireValue((s.claims??{})[ticket],"此號碼尚未領取。");
+    delete s.claims[ticket];
+  }
+  function setRoster(s,people) {
+    const seen=new Set();
+    for(const p of people){
+      requireValue(Number.isSafeInteger(p.number)&&p.number>0&&p.number<=999999,"名單中有無效的抽獎號碼。");
+      requireValue(!seen.has(p.number),"名單中的抽獎號碼重複："+p.number);
+      seen.add(p.number);
+    }
+    s.roster=people.map(({number,name,district,branch})=>({number,name,district,branch}));
+  }
   return {defaultBrand,initial,parseNumbers,remaining,available,sample,setPool,configure,draw,
-    activeIds,savePrize,removePrize,drawRound};
+    activeIds,savePrize,removePrize,drawRound,lookup,winners,voidAndRedraw,claim,unclaim,setRoster,awardedIn};
 })();
 if (typeof module!=="undefined") module.exports=Lottery;

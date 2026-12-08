@@ -2,6 +2,7 @@
 const assert=require("node:assert/strict");
 const test=require("node:test");
 const L=require("./dist/lottery.js");
+const B=require("./dist/backup.js");
 function setup(){const s=L.initial();L.setPool(s,"1-1000");return s;}
 function preset(s,id,text){const p=s.prizes[id];L.configure(s,id,{...p,mode:"preset",queueText:text});}
 test("15 筆贊助，已知名額 774，四筆待分配",()=>{
@@ -113,4 +114,61 @@ test("已中獎或同一批重複的舊預設名單不會再開出",()=>{
    Object.assign(s.prizes[0],{mode:"preset",queue});const before=JSON.stringify(s);
    assert.throws(()=>L.draw(s),/重複/);assert.equal(JSON.stringify(s),before);
  }
+});
+test("未到場作廢：立即補抽同獎項 1 名，作廢號整場不能再中，名額不變",()=>{
+ const s=setup();s.batch=5;const first=L.draw(s,1000);const gone=first.numbers[2];
+ assert.equal(L.remaining(s,0),95);
+ const redo=L.voidAndRedraw(s,gone,"",2000);
+ assert.equal(redo.numbers.length,1);assert.equal(redo.id,0);assert.equal(redo.replaces,gone);assert.equal(redo.round,2);
+ assert.notEqual(redo.numbers[0],gone);assert.equal(L.remaining(s,0),95);
+ assert.deepEqual(L.lookup(s,gone),{round:s.history[0],voided:true});
+ assert.equal(L.winners(s).length,5);assert.ok(!L.available(s).includes(gone));
+ s.selected=0;s.batch=95;const rest=L.draw(s);assert.ok(!rest.numbers.includes(gone));
+ assert.throws(()=>L.voidAndRedraw(s,gone),/已作廢/);assert.throws(()=>L.voidAndRedraw(s,999999),/沒有中獎/);
+});
+test("作廢補抽遵守末尾數規則，符合的號碼不足時資料不變",()=>{
+ const s=L.initial();L.setPool(s,"9,19,29,30");
+ L.savePrize(s,0,{name:"尾數獎",sponsor:"大會",qty:3,mode:"ending",endingText:"9",digitPlace:"ones"});
+ s.batch=2;const r=L.draw(s);const other=[9,19,29].find(n=>!r.numbers.includes(n));
+ assert.deepEqual(L.voidAndRedraw(s,r.numbers[0]).numbers,[other]);
+ const before=JSON.stringify(s);assert.throws(()=>L.voidAndRedraw(s,r.numbers[1]),/尾數/);assert.equal(JSON.stringify(s),before);
+});
+test("後台預設獎項作廢時，由工作人員指定補上的號碼",()=>{
+ const s=setup();preset(s,2,"5,6,7");s.selected=2;s.batch=1;L.draw(s);
+ assert.throws(()=>L.voidAndRedraw(s,5,""),/補上的號碼/);
+ assert.throws(()=>L.voidAndRedraw(s,5,"5"),/補上的號碼/);
+ preset(s,3,"40");assert.throws(()=>L.voidAndRedraw(s,5,"40"),/預留/);
+ assert.deepEqual(L.voidAndRedraw(s,5,"0007").numbers,[7]);assert.deepEqual(s.prizes[2].queue,[6]);
+ assert.equal(L.remaining(s,2),s.prizes[2].qty-1);
+});
+test("領獎登記：只能領一次，作廢前須先取消領取",()=>{
+ const s=setup();const n=L.draw(s).numbers[0];
+ assert.throws(()=>L.claim(s,n===1?2:1),/沒有有效/);
+ L.claim(s,n,5);assert.equal(s.claims[n],5);assert.throws(()=>L.claim(s,n),/已領取/);
+ assert.throws(()=>L.voidAndRedraw(s,n),/已領獎/);
+ L.unclaim(s,n);L.voidAndRedraw(s,n);assert.throws(()=>L.claim(s,n),/沒有有效/);
+});
+test("名單匯入：辨識欄位、全形與前置零，拒絕重複與缺欄",()=>{
+ const people=B.rosterFromRows([["2026 會員大會"],["抽獎號碼","姓名","督導區","分會"],["０００７","王小明","北區","台北"],["",""," "],[12,"林美","南區","高雄"]]);
+ assert.deepEqual(people,[{number:7,name:"王小明",district:"北區",branch:"台北"},{number:12,name:"林美",district:"南區",branch:"高雄"}]);
+ assert.throws(()=>B.rosterFromRows([["抽獎號碼","姓名","督導區","分會"],[7,"a","",""],["0007","b","",""]]),/重複/);
+ assert.throws(()=>B.rosterFromRows([["抽獎號碼","姓名"],[7,"a"]]),/督導區、分會/);
+ assert.throws(()=>B.rosterFromRows([["抽獎號碼","姓名","督導區","分會"],["A12","a","",""]]),/無效/);
+ assert.deepEqual(B.parseCsv('抽獎號碼,姓名\r\n7,"王, ""小明"""\n'),[["抽獎號碼","姓名"],["7",'王, "小明"']]);
+ assert.equal(B.decodeText(new Uint8Array([0xa4,0xa4,0xb5,0xd8])),"中華");
+});
+test("Excel 備份可完整還原，並含中獎、分會與名單工作表",async ()=>{
+ const s=setup();L.setRoster(s,[{number:3,name:"王<&>",district:"北區",branch:"台北"}]);s.online={url:"",token:""};
+ s.batch=30;const r=L.draw(s);L.voidAndRedraw(s,r.numbers[0]);L.claim(s,r.numbers[1]);
+ s.brand.logo="data:image/png;base64,"+"A".repeat(70000);
+ const bytes=B.backupXlsx(s),sheets=await B.readXlsx(bytes);
+ assert.deepEqual(Object.keys(sheets),["中獎紀錄","依分會中獎名單","獎項設定","參加名單","系統還原資料"]);
+ assert.equal(sheets["中獎紀錄"].length,1+31);assert.equal(sheets["依分會中獎名單"].length,1+30);
+ assert.deepEqual(sheets["參加名單"][1],["0003","王<&>","北區","台北"]);
+ assert.deepEqual(await B.restoreXlsx(bytes),JSON.parse(JSON.stringify(s)));
+ await assert.rejects(B.restoreXlsx(B.writeXlsx([{name:"其他",rows:[["a"]]}])),/不是摸彩系統的備份檔/);
+});
+test("Lottery.html 與 dist/ 內容一致（修改後請執行 node build.cjs）",()=>{
+ const fs=require("node:fs");
+ assert.equal(fs.readFileSync(__dirname+"/Lottery.html","utf8").replace(/\r\n/g,"\n"),require("./build.cjs").build());
 });
