@@ -13,7 +13,7 @@ function sendStage(){
   if(!projector||projector.closed)return;
   const p=state.prizes[state.selected],last=state.history.at(-1);
   const snapshot={rev:state.rev,brand:state.brand,selected:p?0:-1,batch:Number($("batch").value),display:state.display,pool:state.pool.length?[1]:[],
-    prizes:p?[{name:p.name,sponsor:p.sponsor,qty:Lottery.remaining(state,state.selected)}]:[],history:[],roundCount:state.history.length,shape:state.pool[0]??""};
+    prizes:p?[{name:p.name,sponsor:p.sponsor,qty:Lottery.remaining(state,state.selected)}]:[],history:[],roundCount:state.history.length,shape:state.pool[0]??"",balls:drumLabels()};
   if(state.display==="result" && last)snapshot.history=[{id:-1,name:last.name,sponsor:last.sponsor,round:last.round,time:last.time,numbers:last.numbers}];
   projector.postMessage({type:"blia-stage-view",snapshot},location.protocol==="file:"?"*":location.origin);
 }
@@ -160,29 +160,41 @@ function tickets(chars,mode=""){
   document.body.classList.remove("many-winners");box.className=mode;box.style.setProperty("--n",String(list.length));
   box.replaceChildren(...list.map((c,i)=>{const t=el("span","ticket"+(/[A-Z]/.test(c)?" alpha":""),c);t.style.setProperty("--i",String(i));return t;}));
 }
+function showDrum(mode){
+  document.body.classList.remove("many-winners");
+  $("numbers").className="";$("numbers").replaceChildren();
+  $("drum").hidden=false;$("stage").classList.remove("showing-result");document.body.classList.remove("showing-result");
+  drumMode(mode);
+}
 function renderStage(){
   clearInterval(animTimer);
   renderBrand();
+  drumLoad(projection?state.balls??[]:drumLabels());
   const p=state.prizes[state.selected],r=state.history.at(-1),result=state.display==="result"&&r;
   $("round").textContent="第 "+String(result?r.round:(state.roundCount??state.history.length)+1).padStart(2,"0")+" 輪";
   if(!p){
     $("onPrize").textContent="尚無獎項";$("current").textContent="尚無獎項";$("balance").textContent="";
     $("draw").disabled=true;$("stageStatus").textContent=projection?"敬候開獎":"請至活動設定新增獎項";
-    tickets(codeShape().replace(/\d/g,"–"),"idle");return;
+    showDrum("idle");return;
   }
   $("onPrize").textContent=(result?r.name:p.name)+"　·　"+(result?r.sponsor:p.sponsor)+" 贊助";
   $("current").textContent=p.name;$("balance").textContent=p.qty?"本獎項尚餘 "+Lottery.remaining(state,state.selected)+" 個名額":"名額待確認";
   $("batch").value=state.batch;
   $("draw").disabled=!state.pool.length||Lottery.remaining(state,state.selected)<1;
   if(!result){
-    tickets(codeShape().replace(/\d/g,"–"),"idle");$("stageStatus").textContent=!state.pool.length?(projection?"敬候開獎":"請先至活動設定輸入摸彩號碼"):!p.qty?"獎項名額待確認":Lottery.remaining(state,state.selected)===0?"本獎項已抽畢":"準備開獎　·　本輪 "+state.batch+" 位";return;
+    showDrum("idle");$("stageStatus").textContent=!state.pool.length?(projection?"敬候開獎":"請先至活動設定輸入摸彩號碼"):!p.qty?"獎項名額待確認":Lottery.remaining(state,state.selected)===0?"本獎項已抽畢":"準備開獎　·　本輪 "+state.batch+" 位";return;
   }
-  const finish=(reveal=false)=>{clearInterval(animTimer);resultPage(r);$("draw").disabled=Lottery.remaining(state,state.selected)<1;if(reveal)celebrate(r);};
+  const finish=(reveal=false)=>{
+    clearInterval(animTimer);drumMode("settle");
+    document.body.classList.add("showing-result");resultPage(r);
+    $("drum").hidden=document.body.classList.contains("many-winners");
+    $("draw").disabled=Lottery.remaining(state,state.selected)<1;if(reveal)celebrate(r);
+  };
   if(!busy(state)){finish();return;}
   if(music)playDrawCue(r);
-  $("draw").disabled=true;$("stageStatus").textContent="祝福揭曉中";
-  const tick=()=>{if(!busy(state)){finish(true);return;}tickets(r.numbers[0].replace(/\d/g,()=>reduced?"✦":String(Math.floor(Math.random()*10))),"rolling");};
-  tick();animTimer=setInterval(tick,reduced?300:95);
+  showDrum("roll");
+  $("draw").disabled=true;$("stageStatus").textContent="號碼球翻滾中　·　祝福揭曉中";
+  animTimer=setInterval(()=>{if(!busy(state))finish(true);},80);
 }
 const modeOptions=["live","preset","ones","lastTwo"];
 function selectedMode(){return modeOptions.find(option=>$(option+"Mode").checked)??"live";}
@@ -564,6 +576,93 @@ function switchTrack(){
 function exportCsv(){
   download(Backup.csv(Backup.winnerRows(state)),"2026會員大會中獎紀錄.csv","text/csv;charset=utf-8");
 }
+// ---- 透明抽獎箱：號碼球物理模擬 ----
+// idle：球靜置箱底偶爾輕跳；roll：箱底吹氣，球在箱內翻滾碰撞；settle：停止吹氣，球落回箱底。
+const drum={ctx:null,w:0,h:0,balls:[],labels:"",mode:"idle",running:false,last:0,nudge:0,poolKey:"",sample:[]};
+const BALL_COLORS=[["#ffe39a","#d99a2b"],["#ff8f8f","#c22c3a"],["#fffaf0","#d8cbb0"],["#8fd9b4","#2c8a5d"],["#ffb3cf","#cf4f82"],["#9cc7ff","#3569c2"],["#ffc58a","#d96f1f"]];
+function drumLabels(){
+  const pool=state.pool??[],key=pool.length+"|"+(pool[0]??"")+"|"+(pool.at(-1)??"");
+  if(drum.poolKey!==key){
+    drum.poolKey=key;
+    const picks=pool.length<=36?pool.slice():Array.from({length:36},()=>pool[Math.floor(Math.random()*pool.length)]);
+    drum.sample=picks.map(c=>String(c).replace(/^[A-Z]+/,"").replace(/^0+(?=\d)/,""));
+  }
+  return drum.sample.length?drum.sample:Array.from({length:30},(_,i)=>String(i+1));
+}
+function drumResize(){
+  const c=$("drumCanvas"),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
+  const scale=Math.min(devicePixelRatio||1,2);c.width=Math.round(w*scale);c.height=Math.round(h*scale);
+  drum.ctx=c.getContext("2d");drum.ctx.setTransform(scale,0,0,scale,0,0);
+  const changed=Math.abs(drum.w-w)>2||Math.abs(drum.h-h)>2;drum.w=w;drum.h=h;
+  if(changed){drum.labels="";drumLoad(projection?state.balls??[]:drumLabels());}
+  drumDraw();
+}
+function drumLoad(labels){
+  if(!drum.w||!labels.length)return;
+  const key=labels.join(",");if(drum.labels===key)return;drum.labels=key;
+  const r=Math.max(10,Math.min(drum.w/19,drum.h/6.2)),fit=Math.floor(drum.w*drum.h*.42/(Math.PI*r*r));
+  drum.balls=labels.slice(0,Math.max(8,Math.min(labels.length,fit))).map((label,i)=>({
+    x:r+Math.random()*(drum.w-2*r),y:drum.h-r-Math.random()*drum.h*.5,vx:0,vy:0,r:r*(.94+Math.random()*.12),
+    label,color:BALL_COLORS[i%BALL_COLORS.length],angle:Math.random()*.6-.3,spin:0}));
+  for(let i=0;i<120;i++)drumStep(1/60,true); // 先讓球堆在箱底
+  drumDraw();drumStart();
+}
+function drumMode(mode){drum.mode=reduced&&mode==="roll"?"idle":mode;$("drum").classList.toggle("rolling",drum.mode==="roll");drumStart();}
+function drumStart(){if(!drum.running&&drum.ctx&&!document.hidden&&!$("drum").hidden){drum.running=true;drum.last=performance.now();requestAnimationFrame(drumFrame);}}
+function drumStep(dt,quiet=false){
+  const {w,h,balls}=drum,g=h*7.5,roll=drum.mode==="roll"&&!quiet;
+  const bounce=roll?.82:.35;
+  if(drum.mode==="idle"&&!quiet&&!reduced){drum.nudge-=dt;if(drum.nudge<0){drum.nudge=.9+Math.random()*1.6;const b=balls[Math.floor(Math.random()*balls.length)];if(b){b.vy-=h*(1.2+Math.random());b.vx+=(Math.random()-.5)*w*.4;}}}
+  for(const b of balls){
+    b.vy+=g*dt;
+    if(roll){
+      // 箱底吹氣：越靠近底部，往上的力越強，並加入左右亂流
+      const depth=(b.y/h);b.vy-=g*(1.15+depth*1.6)*dt*(.6+Math.random()*.9);
+      b.vx+=(Math.random()-.5)*w*9*dt;
+    }
+    b.vx*=roll?.999:.985;b.x+=b.vx*dt;b.y+=b.vy*dt;b.spin=b.vx/b.r;b.angle+=b.spin*dt;
+    // 停下來時號碼慢慢轉正，避免 6、9 看反
+    if(!roll){b.angle=Math.atan2(Math.sin(b.angle),Math.cos(b.angle));b.angle*=Math.pow(.25,dt);}
+    if(b.x<b.r){b.x=b.r;b.vx=Math.abs(b.vx)*bounce;}
+    if(b.x>w-b.r){b.x=w-b.r;b.vx=-Math.abs(b.vx)*bounce;}
+    if(b.y<b.r){b.y=b.r;b.vy=Math.abs(b.vy)*bounce;}
+    if(b.y>h-b.r){b.y=h-b.r;b.vy=-Math.abs(b.vy)*bounce;if(Math.abs(b.vy)<20)b.vy=0;b.vx*=.96;}
+  }
+  for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){
+    const a=balls[i],c=balls[j],dx=c.x-a.x,dy=c.y-a.y,min=a.r+c.r,d2=dx*dx+dy*dy;
+    if(d2>=min*min||d2===0)continue;
+    const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,push=(min-d)/2;
+    a.x-=nx*push;a.y-=ny*push;c.x+=nx*push;c.y+=ny*push;
+    const rel=(c.vx-a.vx)*nx+(c.vy-a.vy)*ny;
+    if(rel<0){const k=-(1+(roll?.9:.3))*rel/2;a.vx-=k*nx;a.vy-=k*ny;c.vx+=k*nx;c.vy+=k*ny;}
+  }
+}
+function drumFrame(now){
+  if(document.hidden||$("drum").hidden){drum.running=false;return;}
+  const dt=Math.min(.033,(now-drum.last)/1000);drum.last=now;
+  for(let i=0;i<3;i++)drumStep(dt/3);
+  drumDraw();
+  const moving=drum.balls.some(b=>Math.abs(b.vx)+Math.abs(b.vy)>4);
+  if(drum.mode!=="settle"||moving||reduced===false&&drum.mode==="idle")requestAnimationFrame(drumFrame);else drum.running=false;
+}
+function drumDraw(){
+  const ctx=drum.ctx;if(!ctx)return;
+  ctx.clearRect(0,0,drum.w,drum.h);
+  for(const b of drum.balls){
+    ctx.save();ctx.translate(b.x,b.y);
+    ctx.fillStyle="rgba(20,0,8,.25)";ctx.beginPath();ctx.ellipse(b.r*.12,b.r*.22,b.r*.98,b.r*.9,0,0,6.283);ctx.fill();
+    const grad=ctx.createRadialGradient(-b.r*.35,-b.r*.4,b.r*.1,0,0,b.r);
+    grad.addColorStop(0,"#ffffff");grad.addColorStop(.25,b.color[0]);grad.addColorStop(1,b.color[1]);
+    ctx.fillStyle=grad;ctx.beginPath();ctx.arc(0,0,b.r,0,6.283);ctx.fill();
+    ctx.rotate(b.angle);
+    ctx.fillStyle="rgba(255,255,255,.93)";ctx.beginPath();ctx.arc(0,0,b.r*.56,0,6.283);ctx.fill();
+    const size=b.r*(b.label.length>3?.5:b.label.length>2?.62:.78);
+    ctx.fillStyle="#4a1426";ctx.font="700 "+size+"px Georgia,serif";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(b.label,0,size*.06);
+    ctx.restore();
+    ctx.fillStyle="rgba(255,255,255,.55)";ctx.beginPath();ctx.ellipse(b.x-b.r*.38,b.y-b.r*.45,b.r*.22,b.r*.12,-.6,0,6.283);ctx.fill();
+  }
+}
 // ---- 舞台特效：飄浮金光與揭曉時的花瓣 ----
 const fx={ctx:null,w:0,h:0,motes:[],petals:[],sparks:[],running:false,last:0,celebrated:""};
 function fxResize(){
@@ -762,6 +861,8 @@ function setup(){
   new ResizeObserver(fitNumbers).observe($("numbers"));
   new ResizeObserver(flowerArt).observe($("art"));
   new ResizeObserver(fxResize).observe($("fx"));
+  new ResizeObserver(drumResize).observe($("drumCanvas"));
+  document.addEventListener("visibilitychange",drumStart);
   document.addEventListener("visibilitychange",fxStart);render();flowerArt();
 }
 try{setup();}catch(e){$("draw").disabled=true;note("無法載入活動："+e.message);}
