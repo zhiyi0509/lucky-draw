@@ -30,9 +30,9 @@
 <header><h1>中獎查詢</h1><p><?= title ?></p></header>
 <main>
   <form id="f">
-    <label for="n">請輸入會議編號</label>
-    <input id="n" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" placeholder="例如 TW00027">
-    <p class="tip">只輸入數字也可以，例如 27</p>
+    <label for="n">請輸入完整的會議編號</label>
+    <input id="n" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="20" placeholder="例如 <?= sample ?>">
+    <p class="tip">請照摸彩券上的編號輸入，例如 <?= sample ?></p>
     <button id="b">查　詢</button>
   </form>
   <div id="result" role="status" aria-live="polite"></div>

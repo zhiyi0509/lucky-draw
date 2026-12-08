@@ -978,7 +978,7 @@ async function runSync(){
   if(!sync.dirty||!state.online.url)return;
   sync.dirty=false;sync.status="syncing";renderHealth();
   const payload={token:state.online.token,title:state.brand.title+"　"+state.brand.event,
-    winners:Lottery.winners(state).map(w=>[format(w.number),w.round.name])};
+    winners:Lottery.winners(state).map(w=>[format(w.number),w.round.name]),codes:state.pool};
   try{
     const res=await fetch(state.online.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)});
     const data=await res.json().catch(()=>{throw Error("Google 回應無法辨識，請確認網址與部署設定。");});
