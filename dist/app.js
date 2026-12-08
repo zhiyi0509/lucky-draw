@@ -1,7 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const KEY="blia.assembly.2026.lottery.v1";
-const APP_VERSION="版本 2026-12-09";
+const APP_VERSION="版本 2026-12-10・抽獎箱";
 const projection=new URLSearchParams(location.search).has("stage");
 const format=n=>String(n);
 const el=(tag,cls,t)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(t!==undefined)e.textContent=t;return e;};
@@ -194,13 +194,13 @@ function renderStage(){
   if(drum.popping===id)return; // 彈出動畫進行中，不要中斷
   const reveal=()=>{
     clearInterval(animTimer);drumMode("settle");
-    if(reduced||r.numbers.length>8||$("drum").hidden){finish(true);return;}
+    if(r.numbers.length>8||$("drum").hidden){finish(true);return;}
     drum.popping=id;$("stageStatus").textContent="恭喜中獎";
     popBalls(r).then(()=>{if(drum.popping===id){drum.popping="";drum.popped=id;renderStage();}});
   };
   if(!busy(state)){
     // 剛揭曉（2 秒內）且尚未播放過，就補播彈出動畫；否則直接顯示結果
-    if(drum.popped!==id&&fx.celebrated!==id&&Date.now()-r.time<4300&&!reduced)reveal();
+    if(drum.popped!==id&&fx.celebrated!==id&&Date.now()-r.time<4300)reveal();
     else finish(fx.celebrated!==id&&Date.now()-r.time<8000);
     return;
   }
@@ -621,7 +621,7 @@ function drumLoad(labels){
   for(let i=0;i<120;i++)drumStep(1/60,true); // 先讓球堆在箱底
   drumDraw();drumStart();
 }
-function drumMode(mode){drum.mode=reduced&&mode==="roll"?"idle":mode;$("drum").classList.toggle("rolling",drum.mode==="roll");drumStart();}
+function drumMode(mode){drum.mode=mode;$("drum").classList.toggle("rolling",drum.mode==="roll");drumStart();}
 function drumStart(){if(!drum.running&&drum.ctx&&!document.hidden&&!$("drum").hidden){drum.running=true;drum.last=performance.now();requestAnimationFrame(drumFrame);}}
 // 模擬吹氣式抽獎機：箱底中央向上吹氣，球在上方向兩側散開、沿兩側落下，再被吸回中央。
 function drumStep(dt,quiet=false){
@@ -629,7 +629,7 @@ function drumStep(dt,quiet=false){
   drum.time+=dt;const t=drum.time;
   drum.blow+=((roll?1:0)-drum.blow)*Math.min(1,dt*(roll?3.5:5)); // 吹氣漸強、漸弱
   const blow=quiet?0:drum.blow,active=blow>.02;
-  if(drum.mode==="idle"&&!quiet&&!reduced){
+  if(drum.mode==="idle"&&!quiet){
     drum.nudge-=dt;
     if(drum.nudge<0){drum.nudge=1.1+Math.random()*1.8;const b=balls[Math.floor(Math.random()*balls.length)];
       if(b&&b.y>h-b.r*1.6){b.vy=-Math.sqrt(2*g*h*(.12+Math.random()*.12));b.vx+=(Math.random()-.5)*w*.25;}}
