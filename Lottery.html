@@ -126,6 +126,54 @@ body:not(.projecting){background:radial-gradient(1200px 500px at 50% -120px,#f6e
 @media(prefers-reduced-motion:reduce){.halo,.sweep,.stage-body>*,.idle .ticket,.rolling .ticket,.gold,.gold:after,.results .winner,.number-grid .winner,#blessing{animation:none!important}}
 /* 獎項清單不撐高舞台：清單在框內捲動，舞台高度依螢幕而定 */
 @media(min-width:681px){.layout>.catalog{contain:size}.board{min-height:max(490px,calc(100dvh - 330px))}}
+/* ===== 透明抽獎箱 ===== */
+.drum{position:relative;width:min(540px,86%);margin:6px auto 4px;display:flex;flex-direction:column;align-items:center;animation:rise .9s .8s cubic-bezier(.2,.8,.2,1) both}
+.drum-glass{position:relative;width:100%;aspect-ratio:2.15/1;border-radius:14px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 40%,rgba(255,255,255,.10)),radial-gradient(ellipse at 50% 120%,rgba(var(--glow),.35),transparent 60%);
+  border:2px solid rgba(255,244,222,.75);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),inset 0 18px 30px -14px rgba(255,255,255,.35),inset 0 -20px 40px -20px rgba(0,0,0,.45),0 0 40px rgba(var(--glow),.25),0 18px 30px -12px rgba(20,0,8,.6)}
+.drum-glass canvas{position:absolute;inset:0;width:100%;height:100%}
+/* 玻璃反光（畫在球的上面） */
+.drum-glass:before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:linear-gradient(115deg,transparent 8%,rgba(255,255,255,.32) 12%,rgba(255,255,255,.06) 20%,transparent 26%),linear-gradient(115deg,transparent 70%,rgba(255,255,255,.14) 74%,transparent 79%)}
+.drum-glass:after{content:"";position:absolute;inset:6px;z-index:2;pointer-events:none;border-radius:9px;border:1px solid rgba(255,255,255,.18)}
+/* 箱蓋與投球口 */
+.drum-lid{position:relative;width:104%;height:14px;margin-bottom:-2px;z-index:3;border-radius:8px 8px 3px 3px;
+  background:linear-gradient(180deg,#fff0c8,#e2ac59 55%,#a9702f);box-shadow:0 3px 8px rgba(20,0,8,.45),inset 0 1px 0 #fff}
+.drum-lid:after{content:"";position:absolute;left:50%;top:4px;width:22%;height:6px;transform:translateX(-50%);border-radius:4px;background:linear-gradient(180deg,#4a1424,#7a2a3a);box-shadow:inset 0 1px 2px #000a}
+/* 金色底座 */
+.drum-base{width:108%;height:18px;margin-top:-2px;border-radius:3px 3px 10px 10px;
+  background:linear-gradient(180deg,#f8dfa5,#d39a48 45%,#8f5a2a);box-shadow:0 10px 18px -6px rgba(20,0,8,.65),inset 0 1px 0 #fff8}
+.drum.rolling .drum-glass{animation:drum-shake .14s linear infinite}
+@keyframes drum-shake{0%,100%{transform:translate(0,0)}25%{transform:translate(-1px,1px)}75%{transform:translate(1px,-1px)}}
+/* 揭曉時：標題縮小，抽獎箱縮小，下方顯示中獎號碼 */
+.showing-result .stage-body>.ornament{display:none}
+.showing-result #blessing{font-size:clamp(34px,3.6vw,58px)}
+.showing-result .drum{width:min(360px,60%);animation:none}
+.showing-result .prize-line{margin:4px 0 8px}
+.showing-result #numbers{margin-top:10px}
+.many-winners .drum{display:none}
+.projecting .drum{width:min(64vw,980px)}
+.projecting.showing-result .drum{width:min(34vw,520px)}
+.projecting.showing-result #blessing{font-size:clamp(48px,5.5vw,110px)}
+@media(prefers-reduced-motion:reduce){.drum,.drum.rolling .drum-glass{animation:none!important}}
+/* 投影：依螢幕高度限制抽獎箱與號碼大小，確保按鈕不會被擠出畫面 */
+.projecting #blessing{font-size:clamp(52px,min(9vw,14vh),170px)}
+.projecting .prize-line{font-size:clamp(22px,min(3vw,5vh),56px);margin:.2em 0 .5em}
+.projecting .drum{width:clamp(300px,min(calc((100dvh - 480px) * 2.15),85vh),min(64vw,1100px))}
+.projecting.showing-result #blessing{font-size:clamp(40px,min(5.5vw,9vh),110px)}
+.projecting.showing-result .drum{width:clamp(220px,min(calc((100dvh - 640px) * 2.15),44vh),min(34vw,560px))}
+.projecting .results .winner{font-size:clamp(32px,min(5.5vw,10vh),110px)}
+.projecting .results .winner.only{font-size:clamp(56px,min(12vw,16vh),240px)}
+.projecting .stage-status{margin:.4em 0 .7em}
+/* 中獎號碼球從投球口彈出 */
+.pop-layer{position:absolute;left:50%;top:6px;width:0;height:0;z-index:6;pointer-events:none}
+.pop-ball{position:absolute;left:0;top:0;border-radius:50%;display:grid;place-items:center;opacity:0;
+  background:radial-gradient(circle at 34% 30%,#fff 0 8%,#ffe9a8 22%,#f1bd52 55%,#b97a1f 100%);
+  box-shadow:0 0 0 3px rgba(255,240,200,.65),0 0 36px rgba(var(--glow),.9),0 10px 20px rgba(30,0,10,.5)}
+.pop-ball span{display:grid;place-items:center;width:74%;height:46%;border-radius:999px;background:#fffaf0;color:#5e1830;
+  font:700 calc(1em) Georgia,serif;letter-spacing:.02em;box-shadow:inset 0 1px 3px rgba(120,70,20,.35)}
+.drum{overflow:visible}
 </style>
 </head><body>
 <header class="mast"><div class="brand"><span class="seal" data-logo aria-hidden="true">❀</span><div><strong data-brand>國際佛光會中華總會</strong><small data-event>2026 會員大會</small></div></div>
@@ -138,7 +186,7 @@ body:not(.projecting){background:radial-gradient(1200px 500px at 50% -120px,#f6e
 <div class="layout"><article class="board"><div class="board-top"><div class="board-brand"><span class="seal" data-logo aria-hidden="true">❀</span><span data-brand>國際佛光會中華總會</span></div><span id="round"></span></div>
 <canvas id="art" aria-hidden="true"></canvas><div class="halo" aria-hidden="true"></div><div class="sweep" aria-hidden="true"></div>
 <div class="stage-body"><div class="ornament" aria-hidden="true">✧</div><h2 id="blessing">千喜萬福</h2><div class="prize-line" id="onPrize"></div>
-<div id="numbers" aria-live="polite"></div><div class="stage-status" id="stageStatus"></div>
+<div class="drum" id="drum" aria-hidden="true"><div class="pop-layer" id="popLayer"></div><div class="drum-lid"></div><div class="drum-glass"><canvas id="drumCanvas"></canvas></div><div class="drum-base"></div></div><div id="numbers" aria-live="polite"></div><div class="stage-status" id="stageStatus"></div>
 <button class="gold" id="draw"><span aria-hidden="true">✧</span> 千喜萬福</button></div>
 <canvas id="fx" aria-hidden="true"></canvas><div class="board-foot"><span data-brand>國際佛光會中華總會</span><span>✦</span><span data-event>2026 會員大會</span></div></article>
 <aside class="catalog"><div class="catalog-head"><div class="over">PRIZE LIST</div><h2>摸彩獎項</h2><span class="total" id="total">15 項</span></div><div id="prizes" role="group" aria-label="選擇本輪獎項"></div></aside></div>
@@ -769,7 +817,7 @@ function sendStage(){
   if(!projector||projector.closed)return;
   const p=state.prizes[state.selected],last=state.history.at(-1);
   const snapshot={rev:state.rev,brand:state.brand,selected:p?0:-1,batch:Number($("batch").value),display:state.display,pool:state.pool.length?[1]:[],
-    prizes:p?[{name:p.name,sponsor:p.sponsor,qty:Lottery.remaining(state,state.selected)}]:[],history:[],roundCount:state.history.length,shape:state.pool[0]??""};
+    prizes:p?[{name:p.name,sponsor:p.sponsor,qty:Lottery.remaining(state,state.selected)}]:[],history:[],roundCount:state.history.length,shape:state.pool[0]??"",balls:drumLabels()};
   if(state.display==="result" && last)snapshot.history=[{id:-1,name:last.name,sponsor:last.sponsor,round:last.round,time:last.time,numbers:last.numbers}];
   projector.postMessage({type:"blia-stage-view",snapshot},location.protocol==="file:"?"*":location.origin);
 }
@@ -916,29 +964,54 @@ function tickets(chars,mode=""){
   document.body.classList.remove("many-winners");box.className=mode;box.style.setProperty("--n",String(list.length));
   box.replaceChildren(...list.map((c,i)=>{const t=el("span","ticket"+(/[A-Z]/.test(c)?" alpha":""),c);t.style.setProperty("--i",String(i));return t;}));
 }
+function showDrum(mode){
+  document.body.classList.remove("many-winners");
+  $("numbers").className="";$("numbers").replaceChildren();
+  $("drum").hidden=false;$("stage").classList.remove("showing-result");document.body.classList.remove("showing-result");
+  drumMode(mode);if(mode==="idle"||mode==="roll")drumRefill();
+}
 function renderStage(){
   clearInterval(animTimer);
   renderBrand();
+  drumLoad(projection?state.balls??[]:drumLabels());
   const p=state.prizes[state.selected],r=state.history.at(-1),result=state.display==="result"&&r;
   $("round").textContent="第 "+String(result?r.round:(state.roundCount??state.history.length)+1).padStart(2,"0")+" 輪";
   if(!p){
     $("onPrize").textContent="尚無獎項";$("current").textContent="尚無獎項";$("balance").textContent="";
     $("draw").disabled=true;$("stageStatus").textContent=projection?"敬候開獎":"請至活動設定新增獎項";
-    tickets(codeShape().replace(/\d/g,"–"),"idle");return;
+    showDrum("idle");return;
   }
   $("onPrize").textContent=(result?r.name:p.name)+"　·　"+(result?r.sponsor:p.sponsor)+" 贊助";
   $("current").textContent=p.name;$("balance").textContent=p.qty?"本獎項尚餘 "+Lottery.remaining(state,state.selected)+" 個名額":"名額待確認";
   $("batch").value=state.batch;
   $("draw").disabled=!state.pool.length||Lottery.remaining(state,state.selected)<1;
   if(!result){
-    tickets(codeShape().replace(/\d/g,"–"),"idle");$("stageStatus").textContent=!state.pool.length?(projection?"敬候開獎":"請先至活動設定輸入摸彩號碼"):!p.qty?"獎項名額待確認":Lottery.remaining(state,state.selected)===0?"本獎項已抽畢":"準備開獎　·　本輪 "+state.batch+" 位";return;
+    showDrum("idle");$("stageStatus").textContent=!state.pool.length?(projection?"敬候開獎":"請先至活動設定輸入摸彩號碼"):!p.qty?"獎項名額待確認":Lottery.remaining(state,state.selected)===0?"本獎項已抽畢":"準備開獎　·　本輪 "+state.batch+" 位";return;
   }
-  const finish=(reveal=false)=>{clearInterval(animTimer);resultPage(r);$("draw").disabled=Lottery.remaining(state,state.selected)<1;if(reveal)celebrate(r);};
-  if(!busy(state)){finish();return;}
+  const finish=(reveal=false)=>{
+    clearInterval(animTimer);drumMode("settle");
+    document.body.classList.add("showing-result");resultPage(r);
+    $("drum").hidden=document.body.classList.contains("many-winners");
+    $("draw").disabled=Lottery.remaining(state,state.selected)<1;if(reveal)celebrate(r);
+  };
+  const id=r.round+"-"+r.time;
+  if(drum.popping===id)return; // 彈出動畫進行中，不要中斷
+  const reveal=()=>{
+    clearInterval(animTimer);drumMode("settle");
+    if(reduced||r.numbers.length>8||$("drum").hidden){finish(true);return;}
+    drum.popping=id;$("stageStatus").textContent="恭喜中獎";
+    popBalls(r).then(()=>{if(drum.popping===id){drum.popping="";drum.popped=id;renderStage();}});
+  };
+  if(!busy(state)){
+    // 剛揭曉（2 秒內）且尚未播放過，就補播彈出動畫；否則直接顯示結果
+    if(drum.popped!==id&&fx.celebrated!==id&&Date.now()-r.time<4300&&!reduced)reveal();
+    else finish(fx.celebrated!==id&&Date.now()-r.time<8000);
+    return;
+  }
   if(music)playDrawCue(r);
-  $("draw").disabled=true;$("stageStatus").textContent="祝福揭曉中";
-  const tick=()=>{if(!busy(state)){finish(true);return;}tickets(r.numbers[0].replace(/\d/g,()=>reduced?"✦":String(Math.floor(Math.random()*10))),"rolling");};
-  tick();animTimer=setInterval(tick,reduced?300:95);
+  showDrum("roll");
+  $("draw").disabled=true;$("stageStatus").textContent="號碼球翻滾中　·　祝福揭曉中";
+  animTimer=setInterval(()=>{if(!busy(state))reveal();},80);
 }
 const modeOptions=["live","preset","ones","lastTwo"];
 function selectedMode(){return modeOptions.find(option=>$(option+"Mode").checked)??"live";}
@@ -1320,6 +1393,139 @@ function switchTrack(){
 function exportCsv(){
   download(Backup.csv(Backup.winnerRows(state)),"2026會員大會中獎紀錄.csv","text/csv;charset=utf-8");
 }
+// ---- 透明抽獎箱：號碼球物理模擬 ----
+// idle：球靜置箱底偶爾輕跳；roll：箱底吹氣，球在箱內翻滾碰撞；settle：停止吹氣，球落回箱底。
+const drum={ctx:null,w:0,h:0,balls:[],removed:[],labels:"",mode:"idle",running:false,last:0,nudge:0,poolKey:"",sample:[],time:0,blow:0,popping:"",popped:""};
+const BALL_COLORS=[["#ffe39a","#d99a2b"],["#ff8f8f","#c22c3a"],["#fffaf0","#d8cbb0"],["#8fd9b4","#2c8a5d"],["#ffb3cf","#cf4f82"],["#9cc7ff","#3569c2"],["#ffc58a","#d96f1f"]];
+function drumLabels(){
+  const pool=state.pool??[],key=pool.length+"|"+(pool[0]??"")+"|"+(pool.at(-1)??"");
+  if(drum.poolKey!==key){
+    drum.poolKey=key;
+    const picks=pool.length<=36?pool.slice():Array.from({length:36},()=>pool[Math.floor(Math.random()*pool.length)]);
+    drum.sample=picks.map(c=>String(c).replace(/^[A-Z]+/,"").replace(/^0+(?=\d)/,""));
+  }
+  return drum.sample.length?drum.sample:Array.from({length:30},(_,i)=>String(i+1));
+}
+function drumResize(){
+  const c=$("drumCanvas"),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
+  const scale=Math.min(devicePixelRatio||1,2);c.width=Math.round(w*scale);c.height=Math.round(h*scale);
+  drum.ctx=c.getContext("2d");drum.ctx.setTransform(scale,0,0,scale,0,0);
+  const changed=Math.abs(drum.w-w)>2||Math.abs(drum.h-h)>2;drum.w=w;drum.h=h;
+  if(changed){drum.labels="";drumLoad(projection?state.balls??[]:drumLabels());}
+  drumDraw();
+}
+function drumLoad(labels){
+  if(!drum.w||!labels.length)return;
+  const key=labels.join(",");if(drum.labels===key)return;drum.labels=key;
+  const r=Math.max(10,Math.min(drum.w/19,drum.h/6.2)),fit=Math.floor(drum.w*drum.h*.42/(Math.PI*r*r));
+  drum.balls=labels.slice(0,Math.max(8,Math.min(labels.length,fit))).map((label,i)=>({
+    x:r+Math.random()*(drum.w-2*r),y:drum.h-r-Math.random()*drum.h*.5,vx:0,vy:0,r:r*(.94+Math.random()*.12),
+    label,color:BALL_COLORS[i%BALL_COLORS.length],angle:Math.random()*.6-.3,w:0,phase:Math.random()*6.3}));
+  drum.removed=[];
+  for(let i=0;i<120;i++)drumStep(1/60,true); // 先讓球堆在箱底
+  drumDraw();drumStart();
+}
+function drumMode(mode){drum.mode=reduced&&mode==="roll"?"idle":mode;$("drum").classList.toggle("rolling",drum.mode==="roll");drumStart();}
+function drumStart(){if(!drum.running&&drum.ctx&&!document.hidden&&!$("drum").hidden){drum.running=true;drum.last=performance.now();requestAnimationFrame(drumFrame);}}
+// 模擬吹氣式抽獎機：箱底中央向上吹氣，球在上方向兩側散開、沿兩側落下，再被吸回中央。
+function drumStep(dt,quiet=false){
+  const {w,h,balls}=drum,g=h*6.2,roll=drum.mode==="roll"&&!quiet;
+  drum.time+=dt;const t=drum.time;
+  drum.blow+=((roll?1:0)-drum.blow)*Math.min(1,dt*(roll?3.5:5)); // 吹氣漸強、漸弱
+  const blow=quiet?0:drum.blow,active=blow>.02;
+  if(drum.mode==="idle"&&!quiet&&!reduced){
+    drum.nudge-=dt;
+    if(drum.nudge<0){drum.nudge=1.1+Math.random()*1.8;const b=balls[Math.floor(Math.random()*balls.length)];
+      if(b&&b.y>h-b.r*1.6){b.vy=-Math.sqrt(2*g*h*(.12+Math.random()*.12));b.vx+=(Math.random()-.5)*w*.25;}}
+  }
+  for(const b of balls){
+    b.vy+=g*dt;
+    if(active){
+      const nx=(b.x-w/2)/(w*.3),jet=Math.exp(-nx*nx),side=Math.sign(b.x-w/2)||1;
+      b.vy-=g*2.15*jet*(.3+.7*b.y/h)*blow*dt;                      // 中央氣流
+      if(b.y<h*.45)b.vx+=side*g*.4*blow*dt;                          // 上方往兩側散開
+      else b.vx-=side*g*.3*(1-jet)*blow*dt;                          // 下方被吸回中央
+      b.vx+=Math.sin(t*2.3+b.phase)*g*.22*blow*dt;                   // 平滑的亂流
+      b.vy+=Math.cos(t*1.9+b.phase*1.7)*g*.12*blow*dt;
+    }
+    const drag=active?.55:.25;b.vx-=b.vx*drag*dt;b.vy-=b.vy*drag*dt;
+    b.x+=b.vx*dt;b.y+=b.vy*dt;
+    const wall=active?.7:.45;let floor=false;
+    if(b.x<b.r){b.x=b.r;b.vx=Math.abs(b.vx)*wall;}
+    if(b.x>w-b.r){b.x=w-b.r;b.vx=-Math.abs(b.vx)*wall;}
+    if(b.y<b.r){b.y=b.r;b.vy=Math.abs(b.vy)*wall;}
+    if(b.y>h-b.r){b.y=h-b.r;b.vy=Math.abs(b.vy)<g*.03?0:-Math.abs(b.vy)*wall;floor=true;b.vx-=b.vx*3*dt;}
+    // 貼地時滾動；在空中保持原本的轉速，慢慢衰減
+    b.w+=((floor?b.vx/b.r:b.w)-b.w)*Math.min(1,dt*8);b.w-=b.w*.4*dt;b.angle+=b.w*dt;
+    if(!active&&Math.abs(b.vx)+Math.abs(b.vy)<h*.2){b.angle=Math.atan2(Math.sin(b.angle),Math.cos(b.angle));b.angle*=Math.pow(.2,dt);b.w*=Math.pow(.2,dt);}
+  }
+  const rest=active?.86:.45;
+  for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){
+    const a=balls[i],c=balls[j],dx=c.x-a.x,dy=c.y-a.y,min=a.r+c.r,d2=dx*dx+dy*dy;
+    if(d2>=min*min||d2===0)continue;
+    const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,push=(min-d)/2;
+    a.x-=nx*push;a.y-=ny*push;c.x+=nx*push;c.y+=ny*push;
+    const rel=(c.vx-a.vx)*nx+(c.vy-a.vy)*ny;
+    if(rel<0){const k=-(1+rest)*rel/2;a.vx-=k*nx;a.vy-=k*ny;c.vx+=k*nx;c.vy+=k*ny;
+      const tang=(c.vx-a.vx)*-ny+(c.vy-a.vy)*nx;a.w+=tang/a.r*.15;c.w-=tang/c.r*.15;}
+  }
+}
+// 揭曉：中獎號碼球從投球口彈出（最多 8 顆），箱內最靠近投球口的球同時被吸走。
+function popBalls(r){
+  const layer=$("popLayer"),glass=$("drumCanvas");
+  const n=r.numbers.length,size=Math.max(54,Math.min(110,glass.clientWidth*.15));
+  const leaving=drum.balls.slice().sort((a,b)=>Math.hypot(a.x-drum.w/2,a.y)-Math.hypot(b.x-drum.w/2,b.y)).slice(0,n);
+  drum.balls=drum.balls.filter(b=>!leaving.includes(b));drum.removed.push(...leaving);
+  const lift=Math.max(size*1.25,Math.min(glass.clientHeight*.55,size*2.2));
+  const slot=$("drum").getBoundingClientRect(),board=$("fx").getBoundingClientRect();
+  fxBurst(slot.left+slot.width/2-board.left,slot.top-board.top,40);
+  const anims=r.numbers.map((code,i)=>{
+    const ball=el("div","pop-ball");ball.style.width=ball.style.height=size+"px";ball.style.fontSize=Math.round(size*.62/Math.max(4,format(code).length)*1.55)+"px";
+    ball.append(el("span","",format(code)));layer.append(ball);
+    const dx=(i-(n-1)/2)*size*1.08,delay=i*110;
+    return ball.animate([
+      {transform:"translate(-50%,40%) scale(.35)",opacity:0},
+      {transform:"translate(-50%,-10%) scale(.6)",opacity:1,offset:.12},
+      {transform:`translate(calc(-50% + ${dx}px),${-lift}px) scale(1.12) rotate(${dx>0?8:-8}deg)`,offset:.5,easing:"cubic-bezier(.2,.8,.3,1)"},
+      {transform:`translate(calc(-50% + ${dx}px),${-lift+size*.12}px) scale(1) rotate(0deg)`,offset:.68},
+      {transform:`translate(calc(-50% + ${dx}px),${-lift+size*.12}px) scale(1)`,opacity:1,offset:.86},
+      {transform:`translate(calc(-50% + ${dx*1.4}px),${-lift+size*.6}px) scale(1.25)`,opacity:0}
+    ],{duration:1500,delay,easing:"ease-out",fill:"forwards"}).finished.then(()=>ball.remove(),()=>ball.remove());
+  });
+  return Promise.all(anims);
+}
+// 上一輪被吸走的球，在下一輪開始前從上方掉回箱內
+function drumRefill(){
+  if(!drum.removed.length)return;
+  for(const b of drum.removed){b.x=drum.w*(.3+Math.random()*.4);b.y=b.r;b.vx=(Math.random()-.5)*drum.w*.6;b.vy=0;drum.balls.push(b);}
+  drum.removed=[];drumStart();
+}
+function drumFrame(now){
+  if(document.hidden||$("drum").hidden){drum.running=false;return;}
+  const dt=Math.min(.033,(now-drum.last)/1000);drum.last=now;
+  for(let i=0;i<4;i++)drumStep(dt/4);
+  drumDraw();
+  const moving=drum.balls.some(b=>Math.abs(b.vx)+Math.abs(b.vy)>4);
+  if(drum.mode!=="settle"||moving||drum.blow>.02)requestAnimationFrame(drumFrame);else drum.running=false;
+}
+function drumDraw(){
+  const ctx=drum.ctx;if(!ctx)return;
+  ctx.clearRect(0,0,drum.w,drum.h);
+  for(const b of drum.balls){
+    ctx.save();ctx.translate(b.x,b.y);
+    ctx.fillStyle="rgba(20,0,8,.25)";ctx.beginPath();ctx.ellipse(b.r*.12,b.r*.22,b.r*.98,b.r*.9,0,0,6.283);ctx.fill();
+    const grad=ctx.createRadialGradient(-b.r*.35,-b.r*.4,b.r*.1,0,0,b.r);
+    grad.addColorStop(0,"#ffffff");grad.addColorStop(.25,b.color[0]);grad.addColorStop(1,b.color[1]);
+    ctx.fillStyle=grad;ctx.beginPath();ctx.arc(0,0,b.r,0,6.283);ctx.fill();
+    ctx.rotate(b.angle);
+    ctx.fillStyle="rgba(255,255,255,.93)";ctx.beginPath();ctx.arc(0,0,b.r*.56,0,6.283);ctx.fill();
+    const size=b.r*(b.label.length>3?.5:b.label.length>2?.62:.78);
+    ctx.fillStyle="#4a1426";ctx.font="700 "+size+"px Georgia,serif";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(b.label,0,size*.06);
+    ctx.restore();
+    ctx.fillStyle="rgba(255,255,255,.55)";ctx.beginPath();ctx.ellipse(b.x-b.r*.38,b.y-b.r*.45,b.r*.22,b.r*.12,-.6,0,6.283);ctx.fill();
+  }
+}
 // ---- 舞台特效：飄浮金光與揭曉時的花瓣 ----
 const fx={ctx:null,w:0,h:0,motes:[],petals:[],sparks:[],running:false,last:0,celebrated:""};
 function fxResize(){
@@ -1346,6 +1552,12 @@ function celebrate(r){
   const cx=fx.w/2,cy=fx.h*.45;
   for(let i=0;i<70;i++){const a=Math.random()*Math.PI*2,sp=120+Math.random()*320;
     fx.sparks.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-60,life:0,max:.9+Math.random()*.7});}
+  fxStart();
+}
+function fxBurst(x,y,count){
+  if(reduced||!fx.w)return;
+  for(let i=0;i<count;i++){const a=-Math.PI/2+(Math.random()-.5)*2.2,sp=140+Math.random()*260;
+    fx.sparks.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0,max:.6+Math.random()*.6});}
   fxStart();
 }
 function fxStart(){if(!fx.running&&fx.ctx&&!document.hidden){fx.running=true;fx.last=performance.now();requestAnimationFrame(fxFrame);}}
@@ -1518,6 +1730,8 @@ function setup(){
   new ResizeObserver(fitNumbers).observe($("numbers"));
   new ResizeObserver(flowerArt).observe($("art"));
   new ResizeObserver(fxResize).observe($("fx"));
+  new ResizeObserver(drumResize).observe($("drumCanvas"));
+  document.addEventListener("visibilitychange",drumStart);
   document.addEventListener("visibilitychange",fxStart);render();flowerArt();
 }
 try{setup();}catch(e){$("draw").disabled=true;note("無法載入活動："+e.message);}

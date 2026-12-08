@@ -121,3 +121,51 @@ body:not(.projecting){background:radial-gradient(1200px 500px at 50% -120px,#f6e
 @media(prefers-reduced-motion:reduce){.halo,.sweep,.stage-body>*,.idle .ticket,.rolling .ticket,.gold,.gold:after,.results .winner,.number-grid .winner,#blessing{animation:none!important}}
 /* 獎項清單不撐高舞台：清單在框內捲動，舞台高度依螢幕而定 */
 @media(min-width:681px){.layout>.catalog{contain:size}.board{min-height:max(490px,calc(100dvh - 330px))}}
+/* ===== 透明抽獎箱 ===== */
+.drum{position:relative;width:min(540px,86%);margin:6px auto 4px;display:flex;flex-direction:column;align-items:center;animation:rise .9s .8s cubic-bezier(.2,.8,.2,1) both}
+.drum-glass{position:relative;width:100%;aspect-ratio:2.15/1;border-radius:14px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 40%,rgba(255,255,255,.10)),radial-gradient(ellipse at 50% 120%,rgba(var(--glow),.35),transparent 60%);
+  border:2px solid rgba(255,244,222,.75);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),inset 0 18px 30px -14px rgba(255,255,255,.35),inset 0 -20px 40px -20px rgba(0,0,0,.45),0 0 40px rgba(var(--glow),.25),0 18px 30px -12px rgba(20,0,8,.6)}
+.drum-glass canvas{position:absolute;inset:0;width:100%;height:100%}
+/* 玻璃反光（畫在球的上面） */
+.drum-glass:before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:linear-gradient(115deg,transparent 8%,rgba(255,255,255,.32) 12%,rgba(255,255,255,.06) 20%,transparent 26%),linear-gradient(115deg,transparent 70%,rgba(255,255,255,.14) 74%,transparent 79%)}
+.drum-glass:after{content:"";position:absolute;inset:6px;z-index:2;pointer-events:none;border-radius:9px;border:1px solid rgba(255,255,255,.18)}
+/* 箱蓋與投球口 */
+.drum-lid{position:relative;width:104%;height:14px;margin-bottom:-2px;z-index:3;border-radius:8px 8px 3px 3px;
+  background:linear-gradient(180deg,#fff0c8,#e2ac59 55%,#a9702f);box-shadow:0 3px 8px rgba(20,0,8,.45),inset 0 1px 0 #fff}
+.drum-lid:after{content:"";position:absolute;left:50%;top:4px;width:22%;height:6px;transform:translateX(-50%);border-radius:4px;background:linear-gradient(180deg,#4a1424,#7a2a3a);box-shadow:inset 0 1px 2px #000a}
+/* 金色底座 */
+.drum-base{width:108%;height:18px;margin-top:-2px;border-radius:3px 3px 10px 10px;
+  background:linear-gradient(180deg,#f8dfa5,#d39a48 45%,#8f5a2a);box-shadow:0 10px 18px -6px rgba(20,0,8,.65),inset 0 1px 0 #fff8}
+.drum.rolling .drum-glass{animation:drum-shake .14s linear infinite}
+@keyframes drum-shake{0%,100%{transform:translate(0,0)}25%{transform:translate(-1px,1px)}75%{transform:translate(1px,-1px)}}
+/* 揭曉時：標題縮小，抽獎箱縮小，下方顯示中獎號碼 */
+.showing-result .stage-body>.ornament{display:none}
+.showing-result #blessing{font-size:clamp(34px,3.6vw,58px)}
+.showing-result .drum{width:min(360px,60%);animation:none}
+.showing-result .prize-line{margin:4px 0 8px}
+.showing-result #numbers{margin-top:10px}
+.many-winners .drum{display:none}
+.projecting .drum{width:min(64vw,980px)}
+.projecting.showing-result .drum{width:min(34vw,520px)}
+.projecting.showing-result #blessing{font-size:clamp(48px,5.5vw,110px)}
+@media(prefers-reduced-motion:reduce){.drum,.drum.rolling .drum-glass{animation:none!important}}
+/* 投影：依螢幕高度限制抽獎箱與號碼大小，確保按鈕不會被擠出畫面 */
+.projecting #blessing{font-size:clamp(52px,min(9vw,14vh),170px)}
+.projecting .prize-line{font-size:clamp(22px,min(3vw,5vh),56px);margin:.2em 0 .5em}
+.projecting .drum{width:clamp(300px,min(calc((100dvh - 480px) * 2.15),85vh),min(64vw,1100px))}
+.projecting.showing-result #blessing{font-size:clamp(40px,min(5.5vw,9vh),110px)}
+.projecting.showing-result .drum{width:clamp(220px,min(calc((100dvh - 640px) * 2.15),44vh),min(34vw,560px))}
+.projecting .results .winner{font-size:clamp(32px,min(5.5vw,10vh),110px)}
+.projecting .results .winner.only{font-size:clamp(56px,min(12vw,16vh),240px)}
+.projecting .stage-status{margin:.4em 0 .7em}
+/* 中獎號碼球從投球口彈出 */
+.pop-layer{position:absolute;left:50%;top:6px;width:0;height:0;z-index:6;pointer-events:none}
+.pop-ball{position:absolute;left:0;top:0;border-radius:50%;display:grid;place-items:center;opacity:0;
+  background:radial-gradient(circle at 34% 30%,#fff 0 8%,#ffe9a8 22%,#f1bd52 55%,#b97a1f 100%);
+  box-shadow:0 0 0 3px rgba(255,240,200,.65),0 0 36px rgba(var(--glow),.9),0 10px 20px rgba(30,0,10,.5)}
+.pop-ball span{display:grid;place-items:center;width:74%;height:46%;border-radius:999px;background:#fffaf0;color:#5e1830;
+  font:700 calc(1em) Georgia,serif;letter-spacing:.02em;box-shadow:inset 0 1px 3px rgba(120,70,20,.35)}
+.drum{overflow:visible}
