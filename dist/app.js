@@ -1,7 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const KEY="blia.assembly.2026.lottery.v1";
-const APP_VERSION="版本 2026-12-11・自動保存";
+const APP_VERSION="版本 2026-12-12・雲端保存";
 const projection=new URLSearchParams(location.search).has("stage");
 const format=n=>String(n);
 const el=(tag,cls,t)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(t!==undefined)e.textContent=t;return e;};
@@ -429,8 +429,61 @@ function scheduleBackup(){
     renderHealth();
   });
 }
-// ---- 線上查詢：把「券號＋獎品」上傳到 Google 試算表 ----
-const sync={status:"off",time:0,message:"",dirty:false,timer:0,chain:Promise.resolve()};
+// ---- 線上查詢與雲端保存：上傳「券號＋獎品」供查詢，並把完整活動資料存到 Google 試算表 ----
+// 換設備時，只要輸入同一組網址與上傳密碼，開啟頁面就會自動載入雲端最後儲存的內容。
+const sync={status:"off",time:0,message:"",dirty:false,timer:0,chain:Promise.resolve(),oldScript:false,cloudAt:0,quiet:false};
+const CLOUD_KEY=KEY+".cloud";
+function cloudMeta(){try{return {savedAt:0,dirty:false,...JSON.parse(localStorage.getItem(CLOUD_KEY))};}catch{return {savedAt:0,dirty:false};}}
+function setCloudMeta(patch){try{localStorage.setItem(CLOUD_KEY,JSON.stringify({...cloudMeta(),...patch}));}catch{}}
+async function cloudPost(url,body){
+  const res=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
+  const data=await res.json().catch(()=>{throw Error("Google 回應無法辨識，請確認網址與部署設定。");});
+  if(!data.ok&&!data.conflict)throw Error(data.error||"連線失敗");
+  return data;
+}
+function cloudParse(text){
+  const data=JSON.parse(text);
+  if(data.version!==1||!Array.isArray(data.history)||!Array.isArray(data.prizes))throw Error("雲端資料無法讀取。");
+  return data;
+}
+// 以雲端資料取代這台電腦的資料（不會再回傳雲端）
+async function cloudApply(cloud,online){
+  const data=withDefaults(cloudParse(cloud.state));if(online)data.online=online;
+  sync.quiet=true;
+  try{
+    const ok=await change(s=>{const rev=s.rev;for(const k of Object.keys(s))delete s[k];Object.assign(s,data,{rev,display:"ready"});},
+      "已載入雲端最後儲存的資料（"+new Date(cloud.savedAt).toLocaleString("zh-TW",{hour12:false})+"）。");
+    if(!ok)return false;
+  }finally{sync.quiet=false;}
+  setCloudMeta({savedAt:cloud.savedAt,dirty:false});sync.status="ok";sync.time=Date.now();sync.cloudAt=0;
+  editRev=state.rev;if(view==="settings")loadSettings();renderHealth();
+  return true;
+}
+let cloudChecked=0;
+// 開啟頁面（或切回這個視窗）時，檢查雲端是否有比這台電腦更新的資料，有就自動載入。
+async function cloudCheck(){
+  if(projection||!state.online.url||!state.online.token||Date.now()-cloudChecked<20000)return;
+  cloudChecked=Date.now();
+  try{
+    const cloud=await cloudPost(state.online.url,{action:"load",token:state.online.token});
+    if(!cloud.version){sync.oldScript=true;renderHealth();return;}
+    const meta=cloudMeta();
+    if(cloud.savedAt>meta.savedAt&&cloud.state){
+      if(meta.dirty&&meta.savedAt&&!confirm("雲端有其他設備較晚儲存的資料（"+new Date(cloud.savedAt).toLocaleString("zh-TW",{hour12:false})+"），這台電腦也有尚未上傳的變更。\n按「確定」載入雲端資料；按「取消」保留這台電腦的資料。")){sync.status="conflict";sync.cloudAt=cloud.savedAt;renderHealth();return;}
+      await cloudApply(cloud,state.online);
+    }else if(meta.dirty||!cloud.savedAt){scheduleSync();}
+    else{sync.status="ok";sync.time=Date.now();renderHealth();}
+  }catch(e){sync.status="error";sync.message=e.message==="Failed to fetch"?"網路連線失敗":e.message;renderHealth();}
+}
+async function cloudReload(){
+  try{const cloud=await cloudPost(state.online.url,{action:"load",token:state.online.token});
+    if(cloud.state&&confirm("載入雲端最後儲存的資料？這台電腦目前的資料會被取代。"))await cloudApply(cloud,state.online);}
+  catch(e){note("無法載入雲端資料："+e.message);}
+}
+function cloudOverwrite(){
+  if(!confirm("用這台電腦的資料覆蓋雲端？其他設備較晚儲存的內容會被取代。"))return;
+  setCloudMeta({savedAt:sync.cloudAt});sync.cloudAt=0;sync.status="syncing";scheduleSync(0);
+}
 function scheduleSync(delay=300){
   if(projection)return;
   if(!state.online.url){sync.status="off";renderHealth();return;}
@@ -441,11 +494,13 @@ async function runSync(){
   if(!sync.dirty||!state.online.url)return;
   sync.dirty=false;sync.status="syncing";renderHealth();
   const payload={token:state.online.token,title:state.brand.title+"　"+state.brand.event,
-    winners:Lottery.winners(state).map(w=>[format(w.number),w.round.name]),codes:state.pool};
+    winners:Lottery.winners(state).map(w=>[format(w.number),w.round.name]),codes:state.pool,
+    state:JSON.stringify(state),base:cloudMeta().savedAt};
   try{
-    const res=await fetch(state.online.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)});
-    const data=await res.json().catch(()=>{throw Error("Google 回應無法辨識，請確認網址與部署設定。");});
-    if(!data.ok)throw Error(data.error||"上傳失敗");
+    const data=await cloudPost(state.online.url,payload);
+    if(data.conflict){sync.status="conflict";sync.cloudAt=data.savedAt;renderHealth();return;}
+    sync.oldScript=!data.version;
+    if(data.savedAt)setCloudMeta({savedAt:data.savedAt,dirty:sync.dirty});
     sync.status="ok";sync.time=Date.now();
   }catch(e){
     sync.status="error";sync.message=e.message==="Failed to fetch"?"網路連線失敗":e.message;
@@ -453,21 +508,24 @@ async function runSync(){
   }
   renderHealth();
 }
-function afterSave(){scheduleBackup();scheduleSync();}
+function afterSave(){scheduleBackup();if(sync.quiet)return;if(state.online.url)setCloudMeta({dirty:true});scheduleSync();}
 function renderHealth(){
   if(projection)return;
   const clock=t=>new Date(t).toLocaleTimeString("zh-TW",{hour12:false});
   const backup={none:["bad","自動備份未設定"],unsupported:["bad","此瀏覽器不支援自動備份"],permission:["bad","自動備份已暫停，請按「啟用」"],
     error:["bad","自動備份失敗："+auto.message],ok:["ok",auto.saved?"已自動備份 "+clock(auto.saved):"自動備份已啟用"]}[auto.status];
-  const online={off:["","線上查詢未設定"],syncing:["","線上查詢同步中…"],error:["bad","線上查詢同步失敗："+sync.message+"（自動重試中）"],
-    ok:["ok","線上查詢已同步 "+clock(sync.time)]}[sync.status];
+  const online={off:["","雲端保存未設定"],syncing:["","雲端同步中…"],error:["bad","雲端同步失敗："+sync.message+"（自動重試中）"],
+    conflict:["bad","雲端有其他設備較晚儲存的資料"],
+    ok:sync.oldScript?["bad","線上查詢已同步，但 Apps Script 是舊版，無法跨設備保存，請更新 Code.gs"]:["ok","雲端已同步 "+clock(sync.time)]}[sync.status];
   const item=([cls,text],action)=>{
     const span=el("span",cls);span.append(el("i"),text);
     if(action){const b=el("button","outline",action[0]);b.type="button";b.onclick=action[1];span.append(b);}
     return span;
   };
   const backupAction=auto.status==="permission"?["啟用",resumeAutoBackup]:auto.status==="none"?["設定",pickAutoBackup]:auto.status==="error"?["重試",()=>scheduleBackup()]:null;
-  $("health").replaceChildren(item(backup,backupAction),item(online));
+  const onlineAction=sync.status==="conflict"?["載入雲端",cloudReload]:null;
+  $("health").replaceChildren(item(backup,backupAction),item(online,onlineAction));
+  $("cloudTools").hidden=sync.status!=="conflict";
   for(const [id,[cls,text]] of [["autoStatus",backup],["onlineStatus",online]]){$(id).className="health-line "+cls;$(id).replaceChildren(el("i"),"　"+text);}
   $("pickAuto").textContent=auto.handle?"更換自動備份檔":"設定自動備份檔";
   const link=$("onlineOpen");link.hidden=!state.online.url;if(state.online.url)link.href=state.online.url;
@@ -961,16 +1019,31 @@ function setup(){
       draftWrite({});loadSettings();
     }catch(err){note("無法還原："+err.message);}
   };
+  $("cloudLoad").onclick=cloudReload;$("cloudOverwrite").onclick=cloudOverwrite;
   $("onlineForm").onsubmit=async e=>{
     e.preventDefault();
     const url=$("onlineUrl").value.trim(),token=$("onlineToken").value;
     if(url&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)){note("請貼上 Google Apps Script 部署後的網址，結尾應為 /exec。");return;}
     if(url&&!token){note("請填寫上傳密碼。");return;}
+    if(url&&(url!==state.online.url||token!==state.online.token)){
+      // 換設備或第一次連結：先看雲端有沒有資料
+      let cloud;
+      try{cloud=await cloudPost(url,{action:"load",token});}catch(err){note("無法連線："+err.message);return;}
+      if(cloud.conflict||!cloud.ok){note("無法連線。");return;}
+      if(cloud.version&&cloud.state&&cloud.savedAt!==cloudMeta().savedAt){
+        const empty=!state.history.length&&!state.pool.length&&!state.roster.length;
+        const when=new Date(cloud.savedAt).toLocaleString("zh-TW",{hour12:false});
+        if(empty||confirm("雲端已有 "+when+" 儲存的活動資料。\n按「確定」載入雲端資料（取代這台電腦的資料）；\n按「取消」改用這台電腦的資料覆蓋雲端。")){
+          draftClear("online");await cloudApply(cloud,{url,token});return;}
+        setCloudMeta({savedAt:cloud.savedAt});
+      }
+    }
     if(await change(s=>{revision(s);s.online={url,token};},url?"已儲存，正在同步。":"已關閉線上查詢。")){editRev=state.rev;draftClear("online");draftBase.online=draftCapture("online");draftMark("online",false);}
   };
   window.addEventListener("storage",e=>{if((e.key===KEY||e.key===null) && !(projection && window.opener)){try{state=read();render();}catch(err){note(err.message);}}});
   window.addEventListener("pageshow",()=>{try{state=read();render();if(projection&&window.opener)window.opener.postMessage({type:"blia-stage-ready"},location.protocol==="file:"?"*":location.origin);}catch(err){note(err.message);}});
-  if(!projection){loadAutoBackup();scheduleSync();}
+  if(!projection){loadAutoBackup();if(state.online.url)cloudCheck();else scheduleSync();
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)cloudCheck();});}
   new ResizeObserver(fitNumbers).observe($("numbers"));
   new ResizeObserver(flowerArt).observe($("art"));
   new ResizeObserver(fxResize).observe($("fx"));
