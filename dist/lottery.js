@@ -18,7 +18,7 @@ const Lottery = (() => {
     ["黃敏惠","全聯禮券",0,"份","總額 30,000 元"],
     ["朱唐妹","海能量水果清潔液＋環境清潔液禮盒",30,"份",""]
   ];
-  const defaultBrand={title:"國際佛光會中華總會",event:"2026 會員大會",logo:"",palette:"plum"};
+  const defaultBrand={title:"國際佛光會中華總會",event:"2026 會員大會",logo:"",palette:"blia"};
   function initial() {
     return {brand:{...defaultBrand},version:1, rev:0, poolText:"", pool:[], selected:0, batch:1, history:[], display:"ready",
       roster:[], claims:{}, online:{url:"",token:""},
@@ -55,14 +55,33 @@ const Lottery = (() => {
     return codes;
   }
   // 把輸入（可只打數字）對應到清單中的正式編號。找不到回傳 null；只打數字但有多種開頭符合時要求輸入完整編號。
-  function resolve(list,text) {
+  // 依號碼池的格式比對輸入。號碼池可以是含英文字母的會議編號（TW00027），也可以只用後幾碼（027）。
+  // 輸入可以是完整會議編號或後幾碼：號碼池是後幾碼時，取輸入的末幾碼比對；輸入比號碼池短時，比對號碼的末幾碼。
+  // strict（參與者查詢頁）：只輸入部分號碼時，必須只對得上一個號碼；工作人員頁面另外允許省略前面的 0（27 = TW00027）。
+  function match(list,text,strict=false) {
     const c=parseCode(text);
     requireValue(c,"請輸入會議編號，例如 TW00027 或 27。");
-    const hits=list.filter(code=>{const d=parseCode(code);return d&&d.value===c.value&&(c.prefix?d.prefix===c.prefix:true);});
-    const unique=[...new Set(hits)];
-    requireValue(unique.length<=1,"有多個編號符合「"+String(text).trim()+"」："+unique.slice(0,5).join("、")+"，請輸入完整會議編號。");
-    return unique[0]??null;
+    const codes=[...new Set(list)].map(code=>[code,parseCode(code)]).filter(x=>x[1]);
+    const pick=(hits,partial=false)=>{
+      requireValue(hits.length<=1,!partial?"有多個編號符合「"+String(text).trim()+"」："+hits.slice(0,5).map(h=>h[0]).join("、")+"，請輸入完整會議編號。"
+        :"有 "+hits.length+" 個號碼的末 "+c.digits.length+" 碼都是 "+c.digits+"，請輸入摸彩券上完整的號碼。");
+      return hits[0]?.[0]??null;};
+    const tailOf=([,d])=>!d.prefix&&c.digits.length>d.digits.length&&c.digits.endsWith(d.digits); // 號碼池為後幾碼、輸入較長
+    const shortOf=([,d])=>c.digits.length<d.digits.length&&d.digits.endsWith(c.digits);             // 輸入只有末幾碼
+    if(c.prefix){
+      const exact=codes.filter(([,d])=>d.prefix===c.prefix&&d.value===c.value);
+      return pick(exact.length?exact:codes.filter(tailOf));
+    }
+    if(strict){
+      const full=codes.filter(x=>x[1].digits.length<=c.digits.length&&(x[1].prefix?x[1].value===c.value:x[1].digits===c.digits||tailOf(x)));
+      return full.length?pick(full):pick(codes.filter(shortOf),true);
+    }
+    const same=codes.filter(([,d])=>d.value===c.value);
+    if(same.length)return pick(same);
+    const tails=codes.filter(tailOf);
+    return pick(tails.length?tails:codes.filter(shortOf));
   }
+  function resolve(list,text) {return match(list,text,false);}
   function canonical(s,codes) {
     const byKey=new Map(s.pool.map(c=>[key(c),c]));
     return codes.map(c=>byKey.get(key(c))??c);
@@ -115,6 +134,7 @@ const Lottery = (() => {
     requireValue(digitPlace==="ones"||digitPlace==="lastTwo","請選擇末一碼或末兩碼。");
     const endings=draft.mode==="ending"?parseEndings(draft.endingText,digitPlace):[];
     Object.assign(p,{name:draft.name.trim(),sponsor:draft.sponsor.trim(),qty:draft.qty,mode:draft.mode,queue,endings});
+    if(draft.image!==undefined){if(draft.image)p.image=draft.image;else delete p.image;}
     if(draft.mode==="ending")p.digitPlace=digitPlace;
     s.display="ready";
   }
@@ -223,16 +243,26 @@ const Lottery = (() => {
     s.history=history;s.selected=id;s.batch=1;s.display=temp.display;
     return result;
   }
-  function claim(s,ticket,now=Date.now()) {
+  function claim(s,ticket,now=Date.now(),station="") {
     const hit=lookup(s,ticket);
     requireValue(hit && !hit.voided,"此號碼沒有有效的中獎紀錄。");
-    s.claims=s.claims??{};
+    s.claims=s.claims??{};s.claimFrom=s.claimFrom??{};
     requireValue(!s.claims[ticket],"此號碼已領取過獎品。");
     s.claims[ticket]=now;
+    if(station)s.claimFrom[ticket]=station;
   }
   function unclaim(s,ticket) {
     requireValue((s.claims??{})[ticket],"此號碼尚未領取。");
     delete s.claims[ticket];
+    if(s.claimFrom)delete s.claimFrom[ticket];
+  }
+  // 多台兌獎電腦：雲端的領獎紀錄以每個號碼最後一筆為準（{號碼:[時間, 櫃台]} 表示已領，null 表示已取消）。
+  function mergeClaims(s,log) {
+    s.claims=s.claims??{};s.claimFrom=s.claimFrom??{};
+    for(const [code,entry] of Object.entries(log??{})){
+      if(entry){s.claims[code]=entry[0];if(entry[1])s.claimFrom[code]=entry[1];}
+      else{delete s.claims[code];delete s.claimFrom[code];}
+    }
   }
   function setRoster(s,people) {
     const seen=new Set();
@@ -272,6 +302,6 @@ const Lottery = (() => {
   }
   return {defaultBrand,initial,parseNumbers,remaining,available,sample,setPool,configure,draw,
     activeIds,savePrize,removePrize,drawRound,lookup,winners,voidAndRedraw,claim,unclaim,setRoster,awardedIn,
-    parseCode,key,resolve,person,migrate,importPrizes};
+    parseCode,key,resolve,match,person,migrate,importPrizes,mergeClaims};
 })();
 if (typeof module!=="undefined") module.exports=Lottery;

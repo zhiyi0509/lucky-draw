@@ -10,7 +10,8 @@ const CODES_SHEET = "有效編號";
 const CACHE_PARTS = 50;
 const STATE_SHEET = "系統資料";   // 完整活動資料（換設備時自動載入），請勿修改
 const STATE_CHUNK = 40000;       // 每格最多 5 萬字，分段存放
-const VERSION = 2;
+const CLAIM_SHEET = "領獎紀錄";   // 多台兌獎電腦共用，每次領取或取消新增一列
+const VERSION = 3;
 
 function doGet() {
   const props = PropertiesService.getScriptProperties();
@@ -40,7 +41,9 @@ function doPost(e) {
   try { data = JSON.parse(e.postData.contents); } catch (err) { return reply({ ok: false, error: "資料格式錯誤" }); }
   if (TOKEN === "請改成自己的上傳密碼") return reply({ ok: false, error: "請先在 Apps Script 修改上傳密碼" });
   if (data.token !== TOKEN) return reply({ ok: false, error: "上傳密碼不正確" });
-  if (data.action === "load") return reply(loadState());
+  if (data.action === "load") return reply(loadState(Number(data.since || 0)));
+  if (data.action === "claims") return reply({ ok: true, claims: claimMap(), version: VERSION });
+  if (data.action === "claim") return reply(recordClaim(data));
   const winners = (data.winners || []).map(w => [normalize(w[0]), String(w[1] || "")]).filter(w => w[0]);
   const codes = [...new Set((data.codes || []).map(normalize).filter(Boolean).concat(winners.map(w => w[0])))];
   const lock = LockService.getScriptLock();
@@ -58,6 +61,7 @@ function doPost(e) {
     writeSheet(SHEET_NAME, [["會議編號", "獎品"]].concat(winners));
     writeSheet(CODES_SHEET, [["會議編號"]].concat(codes.map(c => [c])));
     props.setProperty("TITLE", String(data.title || "").slice(0, 120));
+    props.setProperty("INFO", String(data.info || "").slice(0, 600));
     props.setProperty("SAMPLE", codes[0] || "TW00001");
     props.setProperty("UPDATED", String(Date.now()));
     fillCache(codes, winners);
@@ -78,12 +82,49 @@ function saveState(text, savedAt) {
   PropertiesService.getScriptProperties().setProperty("STATE_SAVED_AT", String(savedAt));
 }
 
-function loadState() {
+// since：設備上已有的版本；雲端沒有更新時不回傳整份資料，節省流量。
+function loadState(since) {
   const savedAt = Number(PropertiesService.getScriptProperties().getProperty("STATE_SAVED_AT") || 0);
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(STATE_SHEET);
-  if (!savedAt || !sheet || !sheet.getLastRow()) return { ok: true, savedAt: 0, version: VERSION };
+  const claims = claimMap();
+  if (!savedAt || !sheet || !sheet.getLastRow()) return { ok: true, savedAt: 0, claims, version: VERSION };
+  if (since && since >= savedAt) return { ok: true, savedAt, claims, version: VERSION };
   const text = sheet.getRange(1, 1, sheet.getLastRow(), 1).getValues().map(r => String(r[0]).slice(1)).join("");
-  return { ok: true, savedAt, state: text, version: VERSION };
+  return { ok: true, savedAt, state: text, claims, version: VERSION };
+}
+
+// ---- 多台兌獎電腦：領獎紀錄 ----
+// 回傳每個號碼最後一筆紀錄：已領 [時間, 櫃台]；已取消 null。
+function claimMap() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CLAIM_SHEET);
+  const map = {};
+  if (!sheet || sheet.getLastRow() < 2) return map;
+  sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getValues().forEach(([time, code, action, station]) => {
+    code = normalize(code);
+    if (code) map[code] = action === "取消" ? null : [Number(new Date(time)), String(station || "")];
+  });
+  return map;
+}
+function recordClaim(data) {
+  const code = normalize(data.code), station = String(data.station || "").slice(0, 30), undo = !!data.undo;
+  if (!code) return { ok: false, error: "缺少會議編號" };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const map = claimMap();
+    // 另一個櫃台已經登記領取：不重複登記，回傳原本的時間與櫃台
+    if (!undo && map[code]) return { ok: false, already: map[code], claims: map, version: VERSION };
+    if (undo && !map[code]) return { ok: true, claims: map, version: VERSION };
+    const book = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = book.getSheetByName(CLAIM_SHEET);
+    if (!sheet) { sheet = book.insertSheet(CLAIM_SHEET); sheet.appendRow(["時間", "會議編號", "動作", "櫃台"]); }
+    const now = new Date();
+    sheet.appendRow([now, code, undo ? "取消" : "領取", station]);
+    map[code] = undo ? null : [now.getTime(), station];
+    return { ok: true, claims: map, version: VERSION };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function writeSheet(name, rows) {
@@ -123,14 +164,57 @@ function loadPart(code) {
   return JSON.parse(part);
 }
 
-// 查詢頁呼叫：必須輸入完整會議編號，只回傳會議編號與獎品。
+function loadAll() {
+  const cache = CacheService.getScriptCache();
+  const keys = Array.from({ length: CACHE_PARTS }, (_, i) => "part" + i);
+  let got = cache.get("ready") ? cache.getAll(keys) : {};
+  if (Object.keys(got).length < CACHE_PARTS) {
+    fillCache(rowsOf(CODES_SHEET, 1).map(r => normalize(r[0])), rowsOf(SHEET_NAME, 2).map(r => [normalize(r[0]), r[1]]));
+    got = cache.getAll(keys);
+  }
+  return keys.reduce((all, k) => Object.assign(all, JSON.parse(got[k] || "{}")), {});
+}
+
+// 與摸彩系統相同的比對方式：號碼池可以是含英文字母的會議編號，也可以只用後幾碼；
+// 參與者可輸入完整會議編號或後幾碼，只輸入部分號碼時必須只對得上一個號碼。
+function parseCode(text) {
+  const m = /^([A-Z]*)(\d{1,9})$/.exec(normalize(text));
+  return m ? { prefix: m[1], digits: m[2], value: Number(m[2]) } : null;
+}
+function matchCode(codes, text) {
+  const c = parseCode(text);
+  if (!c) return { error: "format" };
+  const list = codes.map(code => [code, parseCode(code)]).filter(x => x[1]);
+  const tailOf = ([, d]) => !d.prefix && c.digits.length > d.digits.length && c.digits.endsWith(d.digits);
+  const shortOf = ([, d]) => c.digits.length < d.digits.length && d.digits.endsWith(c.digits);
+  let hits, partial = false;
+  if (c.prefix) {
+    hits = list.filter(([, d]) => d.prefix === c.prefix && d.value === c.value);
+    if (!hits.length) hits = list.filter(tailOf);
+  } else {
+    hits = list.filter(x => x[1].digits.length <= c.digits.length && (x[1].prefix ? x[1].value === c.value : x[1].digits === c.digits || tailOf(x)));
+    if (!hits.length) { hits = list.filter(shortOf); partial = true; }
+  }
+  if (hits.length > 1) return { error: partial ? "partial" : "many", count: hits.length, digits: c.digits };
+  return { code: hits.length ? hits[0][0] : null };
+}
+
+// 查詢頁呼叫：可輸入完整會議編號或後幾碼，只回傳會議編號與獎品（中獎時附上兌獎資訊）。
 function lookup(input) {
   const code = normalize(input);
-  const sample = PropertiesService.getScriptProperties().getProperty("SAMPLE") || "TW00001";
-  if (!code) return { error: "請輸入摸彩券上完整的會議編號，例如 " + sample };
-  const part = loadPart(code);
-  if (!Object.prototype.hasOwnProperty.call(part, code)) {
-    return { error: "查無此會議編號「" + code + "」。請輸入摸彩券上完整的會議編號，例如 " + sample };
+  const props = PropertiesService.getScriptProperties();
+  const sample = props.getProperty("SAMPLE") || "TW00001";
+  if (!code) return { error: "請輸入摸彩券上的會議編號，例如 " + sample };
+  let part = loadPart(code), found = Object.prototype.hasOwnProperty.call(part, code) ? code : null;
+  if (!found) {
+    part = loadAll();
+    const m = matchCode(Object.keys(part), code);
+    if (m.error === "format") return { error: "請輸入摸彩券上的會議編號，例如 " + sample };
+    if (m.error === "partial") return { error: "有 " + m.count + " 個號碼的末 " + m.digits.length + " 碼都是 " + m.digits + "，請輸入摸彩券上完整的號碼，例如 " + sample };
+    if (m.error === "many") return { error: "有多個編號符合「" + code + "」，請輸入含英文字母的完整會議編號，例如 " + sample };
+    found = m.code;
   }
-  return { number: code, prize: part[code] };
+  if (!found) return { error: "查無此號碼「" + code + "」。請確認摸彩券上的號碼，例如 " + sample };
+  const prize = part[found];
+  return { number: found, prize, info: prize ? props.getProperty("INFO") || "" : "" };
 }

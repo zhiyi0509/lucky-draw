@@ -219,3 +219,36 @@ test("獎項清單匯入：取代或加在最後，抽法與尾數欄位，錯�
  assert.deepEqual(again.map(d=>[d.name,d.qty,d.mode]),L.activeIds(s).map(i=>[s.prizes[i].name,s.prizes[i].qty,s.prizes[i].mode]));
  const fromBackup=await B.readPrizeTable(B.backupXlsx(s),"備份.xlsx");assert.equal(fromBackup[0][0],"獎品名稱");
 });
+
+test("號碼池兩種格式：含英文字母或後幾碼，查詢頁兩種輸入都可以",()=>{
+ const a=L.initial();L.setPool(a,"TW00001-TW02000");
+ const q=t=>L.match(a.pool,t,true);
+ assert.equal(q("TW00027"),"TW00027");assert.equal(q("tw27"),"TW00027");assert.equal(q("00027"),"TW00027");
+ assert.equal(q("1999"),"TW01999");                       // 末四碼只對得上一個
+ assert.throws(()=>q("027"),/有 2 個號碼的末 3 碼都是 027/); // TW00027、TW01027
+ assert.throws(()=>q("27"),/末 2 碼都是 27/);
+ assert.equal(q("TW03000"),null);assert.equal(q("03000"),null);
+ assert.equal(L.resolve(a.pool,"27"),"TW00027");            // 工作人員頁面可省略前面的 0
+ const b=L.initial();L.setPool(b,"001-500");                // 號碼池只用後三碼
+ const qb=t=>L.match(b.pool,t,true);
+ assert.equal(qb("TW00027"),"027");assert.equal(qb("00027"),"027");assert.equal(qb("027"),"027");
+ assert.equal(qb("TW01499"),"499");assert.equal(qb("TW00777"),null);
+ assert.throws(()=>qb("27"),/末 2 碼都是 27/);
+ assert.equal(L.resolve(b.pool,"TW00027"),"027");assert.equal(L.resolve(b.pool,"27"),"027");
+ const m=L.initial();L.setPool(m,"TW00001-TW00100, MY00001-MY00100");
+ assert.throws(()=>L.match(m.pool,"00027",true),/TW00027、MY00027.*完整會議編號/);
+});
+test("多台兌獎電腦：合併雲端領獎紀錄",()=>{
+ const s=L.initial();L.setPool(s,"TW00001-TW00100");s.prizes[0].qty=3;s.batch=3;const r=L.draw(s,1000);
+ const [x,y,z]=r.numbers;L.claim(s,x,2000,"兌獎1");
+ assert.throws(()=>L.claim(s,x),/已領取/);assert.equal(s.claimFrom[x],"兌獎1");
+ L.mergeClaims(s,{[x]:null,[y]:[3000,"兌獎2"]});
+ assert.equal(s.claims[x],undefined);assert.equal(s.claims[y],3000);assert.equal(s.claimFrom[y],"兌獎2");
+ L.unclaim(s,y);assert.equal(s.claimFrom[y],undefined);
+});
+test("獎項圖片：儲存、移除",()=>{
+ const s=L.initial();
+ L.savePrize(s,0,{name:"電視",sponsor:"甲",qty:1,mode:"live",image:"data:image/jpeg;base64,AAA"});assert.equal(s.prizes[0].image,"data:image/jpeg;base64,AAA");
+ L.savePrize(s,0,{name:"電視",sponsor:"甲",qty:1,mode:"live"});assert.equal(s.prizes[0].image,"data:image/jpeg;base64,AAA");
+ L.savePrize(s,0,{name:"電視",sponsor:"甲",qty:1,mode:"live",image:""});assert.equal(s.prizes[0].image,undefined);
+});
