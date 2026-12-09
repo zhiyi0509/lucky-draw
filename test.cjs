@@ -252,3 +252,15 @@ test("獎項圖片：儲存、移除",()=>{
  L.savePrize(s,0,{name:"電視",sponsor:"甲",qty:1,mode:"live"});assert.equal(s.prizes[0].image,"data:image/jpeg;base64,AAA");
  L.savePrize(s,0,{name:"電視",sponsor:"甲",qty:1,mode:"live",image:""});assert.equal(s.prizes[0].image,undefined);
 });
+
+test("號碼顯示方式：自動取最少且不重複的後幾碼",()=>{
+ const s=L.initial();L.setPool(s,"TW00001-TW02000");
+ assert.equal(L.displayDigits(s.pool),4);assert.equal(L.showCode("TW01729",4),"1729");assert.equal(L.showCode("TW00013",4),"0013");
+ L.setPool(s,"TW00001-TW00500");assert.equal(L.displayDigits(s.pool),3);assert.equal(L.showCode("TW00027",3),"027");
+ L.setPool(s,"TW00001-TW00300, MY00001-MY00010");assert.equal(L.displayDigits(s.pool),0);   // 兩種開頭有相同數字，只能顯示完整編號
+ L.setPool(s,"001-500");assert.equal(L.displayDigits(s.pool),3);
+ L.setPool(s,"TW00001-TW02000");
+ assert.equal(L.displayDigits(s.pool,"full"),0);assert.equal(L.displayDigits(s.pool,"5"),5);
+ assert.throws(()=>L.setNumberDisplay(s,"3"),/後 3 碼時，有號碼會重複/);
+ L.setNumberDisplay(s,"5");assert.equal(s.numberDisplay,"5");assert.equal(L.showCode("TW00027",0),"TW00027");
+});

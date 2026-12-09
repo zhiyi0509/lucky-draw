@@ -11,11 +11,14 @@ const CACHE_PARTS = 50;
 const STATE_SHEET = "系統資料";   // 完整活動資料（換設備時自動載入），請勿修改
 const STATE_CHUNK = 40000;       // 每格最多 5 萬字，分段存放
 const CLAIM_SHEET = "領獎紀錄";   // 多台兌獎電腦共用，每次領取或取消新增一列
-const VERSION = 3;
+const LOG_SHEET = "開獎紀錄";     // 每輪開獎結果，方便直接查看
+const VERSION = 4;
 
-function doGet() {
+// 查詢頁。網址加上 ?staff=1 為兌獎人員版：輸入上傳密碼後可直接登記領取（不能取消）。
+function doGet(e) {
   const props = PropertiesService.getScriptProperties();
   const page = HtmlService.createTemplateFromFile("Lookup");
+  page.staff = e && e.parameter && e.parameter.staff ? "1" : "";
   page.title = props.getProperty("TITLE") || "摸彩中獎查詢";
   page.sample = props.getProperty("SAMPLE") || "TW00001";
   return page.evaluate()
@@ -60,6 +63,7 @@ function doPost(e) {
     }
     writeSheet(SHEET_NAME, [["會議編號", "獎品"]].concat(winners));
     writeSheet(CODES_SHEET, [["會議編號"]].concat(codes.map(c => [c])));
+    if (Array.isArray(data.log)) writeSheet(LOG_SHEET, [["輪次", "時間", "獎項", "贊助者", "會議編號", "狀態"]].concat(data.log.map(row => [0, 1, 2, 3, 4, 5].map(i => String(row[i] == null ? "" : row[i])))));
     props.setProperty("TITLE", String(data.title || "").slice(0, 120));
     props.setProperty("INFO", String(data.info || "").slice(0, 600));
     props.setProperty("SAMPLE", codes[0] || "TW00001");
@@ -200,7 +204,7 @@ function matchCode(codes, text) {
 }
 
 // 查詢頁呼叫：可輸入完整會議編號或後幾碼，只回傳會議編號與獎品（中獎時附上兌獎資訊）。
-function lookup(input) {
+function lookup(input, key) {
   const code = normalize(input);
   const props = PropertiesService.getScriptProperties();
   const sample = props.getProperty("SAMPLE") || "TW00001";
@@ -216,5 +220,29 @@ function lookup(input) {
   }
   if (!found) return { error: "查無此號碼「" + code + "」。請確認摸彩券上的號碼，例如 " + sample };
   const prize = part[found];
-  return { number: found, prize, info: prize ? props.getProperty("INFO") || "" : "" };
+  const result = { number: found, prize, info: prize ? props.getProperty("INFO") || "" : "" };
+  // 兌獎人員版：密碼正確時一併回傳領取狀態
+  if (key) {
+    if (!staffKey(key)) return { error: "兌獎密碼不正確，請重新輸入。", badKey: true };
+    result.staff = true;
+    result.claimed = claimMap()[found] || null;
+  }
+  return result;
+}
+
+function staffKey(key) {
+  return TOKEN !== "請改成自己的上傳密碼" && String(key || "") === TOKEN;
+}
+
+// 兌獎人員版查詢頁：中獎且未領取就登記領取。不提供取消，取消請在摸彩系統的「兌獎核對」操作。
+function staffClaim(input, key, station) {
+  if (!staffKey(key)) return { error: "兌獎密碼不正確，請重新輸入。", badKey: true };
+  const found = lookup(input, key);
+  if (found.error || !found.prize) return found;
+  const res = recordClaim({ code: found.number, station: station || "查詢頁" });
+  if (res.already) { found.claimed = res.already; return found; }
+  if (!res.ok) return { error: res.error || "登記失敗，請再試一次。" };
+  found.claimed = res.claims[found.number];
+  found.justClaimed = true;
+  return found;
 }
