@@ -274,11 +274,11 @@ body[data-palette="blia"]{--wine:#8b1c22;--b1:#a62f37;--b2:#721419;--b3:#36060a;
 .prize-line:not(.has-photo) .prize-name,.prize-line:not(.has-photo) .prize-sponsor{grid-column:1}
 .prize-line:not(.has-photo) .prize-name{align-self:center}
 /* 寬舞台：獎項（圖片、名稱）在左，贊助者在右，抽獎箱置中放大 */
-.side-stage .stage-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,50vw) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto;column-gap:clamp(16px,2.2vw,52px);align-items:center;justify-items:center;padding:4px clamp(28px,3.2vw,76px) 8px}
+.side-stage .stage-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,44vw) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto;column-gap:clamp(16px,2.2vw,52px);align-items:center;justify-items:center;padding:4px clamp(28px,3.2vw,76px) 8px}
 .side-stage .stage-body>.ornament{grid-area:1/2}.side-stage #blessing{grid-area:2/2}.side-stage .drum{grid-area:3/2;margin:0}
 .side-stage #numbers{grid-area:4/2}.side-stage .stage-status{grid-area:5/2}.side-stage #draw{grid-area:6/2}
 .side-stage .prize-line{display:contents}
-.side-stage .prize-main,.side-stage .prize-sponsor{grid-row:1/-1;align-self:center;box-sizing:border-box;width:100%;max-width:520px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:clamp(10px,1.4vh,22px);margin:0;padding:clamp(18px,2.4vw,44px) clamp(14px,1.6vw,32px);border:1px solid #e9c27a66;border-radius:clamp(16px,1.6vw,30px);background:linear-gradient(180deg,#ffffff12,#3a061826);box-shadow:inset 0 0 0 6px #ffffff06,0 10px 40px #2a031240;animation:rise .9s .6s cubic-bezier(.2,.8,.2,1) both}
+.side-stage .prize-main,.side-stage .prize-sponsor{grid-row:1/-1;align-self:center;box-sizing:border-box;width:100%;max-width:600px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:clamp(10px,1.4vh,22px);margin:0;padding:clamp(18px,2.4vw,44px) clamp(10px,1vw,24px);border:1px solid #e9c27a66;border-radius:clamp(16px,1.6vw,30px);background:linear-gradient(180deg,#ffffff12,#3a061826);box-shadow:inset 0 0 0 6px #ffffff06,0 10px 40px #2a031240;animation:rise .9s .6s cubic-bezier(.2,.8,.2,1) both}
 .side-stage .prize-main{grid-column:1}
 .side-stage .prize-line .prize-sponsor{grid-column:3;animation-delay:.75s}
 .side-stage .prize-main>*,.side-stage .prize-sponsor>*{align-self:center}
@@ -287,15 +287,13 @@ body[data-palette="blia"]{--wine:#8b1c22;--b1:#a62f37;--b2:#721419;--b3:#36060a;
 .side-stage .side-label{white-space:nowrap}
 .side-stage .side-label:before,.side-stage .side-label:after{content:"";flex:0 1 1.4em;min-width:.4em;height:1px;background:linear-gradient(90deg,transparent,#e9c27a)}
 .side-stage .side-label:after{transform:rotate(180deg)}
-.side-stage .prize-photo{width:min(100%,clamp(120px,14vw,300px),30vh);border-radius:clamp(16px,1.6vw,28px)}
-.side-stage .prize-name{font-size:clamp(28px,min(3.2vw,6.6vh),84px);line-height:1.22;overflow-wrap:anywhere}
-.side-stage .sponsor-name{font-size:clamp(34px,min(4.2vw,8.4vh),110px);font-weight:900;line-height:1.22;letter-spacing:.1em;color:#ffe3a3;overflow-wrap:anywhere}
+.side-stage .prize-photo{width:min(100%,clamp(110px,12vw,260px),24vh);border-radius:clamp(16px,1.6vw,28px)}
+.side-stage #onPrize .prize-name{width:100%;font-size:clamp(44px,min(6.4vw,12vh),170px);line-height:1.18;overflow-wrap:normal}
+.side-stage #onPrize .sponsor-name{width:100%;font-size:clamp(56px,min(8.4vw,16vh),210px);font-weight:900;line-height:1.18;letter-spacing:.04em;color:#ffe3a3;overflow-wrap:normal}
 .side-stage .sponsor-word{display:none}
-.side-stage.showing-result .prize-name{font-size:clamp(24px,min(2.6vw,5.4vh),68px)}
-.side-stage.showing-result .sponsor-name{font-size:clamp(30px,min(3.6vw,7vh),96px)}
-.side-stage.showing-result .prize-photo{width:min(100%,clamp(100px,11vw,240px),24vh)}
+.side-stage.showing-result .prize-photo{width:min(100%,clamp(100px,11vw,240px),20vh)}
 /* 寬舞台的抽獎箱：中間欄只有標題、抽獎箱與按鈕，可以放大 */
-body.side-stage:not(.showing-result) .drum{width:clamp(320px,min(calc((100dvh - 470px) * 2.15),50vw),1100px)!important}
+body.side-stage:not(.showing-result) .drum{width:clamp(320px,min(calc((100dvh - 470px) * 2.15),44vw),1100px)!important}
 body.side-stage.showing-result .drum{width:clamp(220px,min(calc((100dvh - 600px) * 2.15),34vw),680px)!important}
 body.side-stage.showing-result:has(#numbers .winner:nth-child(2)) .drum{width:clamp(180px,min(calc((100dvh - 820px) * 2.15),28vw),560px)!important}
 .side-stage #numbers.results{max-width:100%;flex-wrap:wrap;row-gap:clamp(6px,1vh,14px)}
@@ -1214,6 +1212,7 @@ function prizeLine(name,sponsor,image){
   const kids=[main];
   if(sponsor){const sp=el("div","prize-sponsor");sp.append(el("small","side-label","感謝贊助"),el("span","sponsor-name",sponsor),el("span","sponsor-word"," 贊助"));kids.push(sp);}
   box.replaceChildren(...kids);box.classList.toggle("has-photo",!!image);
+  fitSide();if(image)kids[0].querySelector("img").onload=fitSide;
 }
 function list(){
   const area=$("prizes");
@@ -1250,6 +1249,21 @@ function sideStage(){
   const body=document.body,w=document.querySelector(".board")?.clientWidth||0;
   const on=body.classList.contains("projecting")&&!body.classList.contains("many-winners")&&w>=1000&&innerWidth/innerHeight>=1.45;
   body.classList.toggle("side-stage",on);
+  fitSide();
+}
+// 左右兩側的獎項名稱與贊助者姓名用大字；名稱較長時自動縮小，直到放得進框內（獎項最多 3 行、有圖時 2 行；贊助者 6 個字以內保持一行，較長時最多 2 行）。
+function fitSide(){
+  const on=document.body.classList.contains("side-stage"),stage=document.querySelector(".stage-body");
+  for(const [sel,lines] of [[".prize-name",$("onPrize").classList.contains("has-photo")?2:3],[".sponsor-name",($("onPrize").querySelector(".sponsor-name")?.textContent.trim().length||0)<=6?1:2]]){
+    const e=document.querySelector("#onPrize "+sel);if(!e)continue;
+    e.style.fontSize="";if(!on)continue;
+    let size=parseFloat(getComputedStyle(e).fontSize);
+    for(let i=0;i<40&&size>20;i++){
+      const tooMany=e.offsetHeight>size*1.18*lines+2,tooWide=e.scrollWidth>e.clientWidth+1,tooTall=e.parentElement.offsetHeight>stage.clientHeight;
+      if(!tooMany&&!tooWide&&!tooTall)break;
+      size*=.94;e.style.fontSize=size.toFixed(1)+"px";
+    }
+  }
 }
 function resultPage(r){
   const dense=r.numbers.length>8;
@@ -2285,6 +2299,7 @@ function setup(){
     },30000);}
   new ResizeObserver(fitNumbers).observe($("numbers"));
   new ResizeObserver(sideStage).observe(document.querySelector(".board"));
+  document.fonts?.ready.then(fitSide);
   new ResizeObserver(flowerArt).observe($("art"));
   new ResizeObserver(fxResize).observe($("fx"));
   new ResizeObserver(drumResize).observe($("drumCanvas"));

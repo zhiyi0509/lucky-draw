@@ -220,6 +220,7 @@ function prizeLine(name,sponsor,image){
   const kids=[main];
   if(sponsor){const sp=el("div","prize-sponsor");sp.append(el("small","side-label","感謝贊助"),el("span","sponsor-name",sponsor),el("span","sponsor-word"," 贊助"));kids.push(sp);}
   box.replaceChildren(...kids);box.classList.toggle("has-photo",!!image);
+  fitSide();if(image)kids[0].querySelector("img").onload=fitSide;
 }
 function list(){
   const area=$("prizes");
@@ -256,6 +257,21 @@ function sideStage(){
   const body=document.body,w=document.querySelector(".board")?.clientWidth||0;
   const on=body.classList.contains("projecting")&&!body.classList.contains("many-winners")&&w>=1000&&innerWidth/innerHeight>=1.45;
   body.classList.toggle("side-stage",on);
+  fitSide();
+}
+// 左右兩側的獎項名稱與贊助者姓名用大字；名稱較長時自動縮小，直到放得進框內（獎項最多 3 行、有圖時 2 行；贊助者 6 個字以內保持一行，較長時最多 2 行）。
+function fitSide(){
+  const on=document.body.classList.contains("side-stage"),stage=document.querySelector(".stage-body");
+  for(const [sel,lines] of [[".prize-name",$("onPrize").classList.contains("has-photo")?2:3],[".sponsor-name",($("onPrize").querySelector(".sponsor-name")?.textContent.trim().length||0)<=6?1:2]]){
+    const e=document.querySelector("#onPrize "+sel);if(!e)continue;
+    e.style.fontSize="";if(!on)continue;
+    let size=parseFloat(getComputedStyle(e).fontSize);
+    for(let i=0;i<40&&size>20;i++){
+      const tooMany=e.offsetHeight>size*1.18*lines+2,tooWide=e.scrollWidth>e.clientWidth+1,tooTall=e.parentElement.offsetHeight>stage.clientHeight;
+      if(!tooMany&&!tooWide&&!tooTall)break;
+      size*=.94;e.style.fontSize=size.toFixed(1)+"px";
+    }
+  }
 }
 function resultPage(r){
   const dense=r.numbers.length>8;
@@ -1291,6 +1307,7 @@ function setup(){
     },30000);}
   new ResizeObserver(fitNumbers).observe($("numbers"));
   new ResizeObserver(sideStage).observe(document.querySelector(".board"));
+  document.fonts?.ready.then(fitSide);
   new ResizeObserver(flowerArt).observe($("art"));
   new ResizeObserver(fxResize).observe($("fx"));
   new ResizeObserver(drumResize).observe($("drumCanvas"));
