@@ -258,3 +258,42 @@ body[data-palette="blia"]{--wine:#8b1c22;--b1:#a62f37;--b2:#721419;--b3:#36060a;
 .showing-result .prize-sponsor{font-size:clamp(16px,1.7vw,26px)}
 .projecting.showing-result .prize-sponsor{font-size:clamp(20px,min(2.2vw,3.4vh),42px)}
 .many-winners .prize-sponsor{font-size:clamp(14px,1.4vw,22px)}
+/* 獎項資訊：預設排在抽獎箱上方（左圖、右名稱與贊助者） */
+.prize-line{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:clamp(12px,1.6vw,28px);row-gap:0}
+.prize-main{display:contents}
+.side-label{display:none}
+.prize-photo{grid-column:1;grid-row:1/span 2}
+.prize-name{grid-column:2;grid-row:1;align-self:end}
+.prize-sponsor{grid-column:2;grid-row:2;align-self:start}
+.prize-line:not(.has-photo){grid-template-columns:auto}
+.prize-line:not(.has-photo) .prize-name,.prize-line:not(.has-photo) .prize-sponsor{grid-column:1}
+.prize-line:not(.has-photo) .prize-name{align-self:center}
+/* 寬舞台：獎項（圖片、名稱）在左，贊助者在右，抽獎箱置中放大 */
+.side-stage .stage-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,50vw) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto;column-gap:clamp(16px,2.2vw,52px);align-items:center;justify-items:center;padding:4px clamp(28px,3.2vw,76px) 8px}
+.side-stage .stage-body>.ornament{grid-area:1/2}.side-stage #blessing{grid-area:2/2}.side-stage .drum{grid-area:3/2;margin:0}
+.side-stage #numbers{grid-area:4/2}.side-stage .stage-status{grid-area:5/2}.side-stage #draw{grid-area:6/2}
+.side-stage .prize-line{display:contents}
+.side-stage .prize-main,.side-stage .prize-sponsor{grid-row:1/-1;align-self:center;box-sizing:border-box;width:100%;max-width:520px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:clamp(10px,1.4vh,22px);margin:0;padding:clamp(18px,2.4vw,44px) clamp(14px,1.6vw,32px);border:1px solid #e9c27a66;border-radius:clamp(16px,1.6vw,30px);background:linear-gradient(180deg,#ffffff12,#3a061826);box-shadow:inset 0 0 0 6px #ffffff06,0 10px 40px #2a031240;animation:rise .9s .6s cubic-bezier(.2,.8,.2,1) both}
+.side-stage .prize-main{grid-column:1}
+.side-stage .prize-sponsor{grid-column:3;animation-delay:.75s}
+.side-stage .prize-main>*,.side-stage .prize-sponsor>*{align-self:center}
+.side-stage .prize-sponsor:before{display:none}
+.side-stage .side-label{display:flex;align-items:center;gap:.7em;order:-1;font:600 clamp(14px,1.05vw,24px) var(--serif);letter-spacing:.32em;padding-left:.32em;color:#e9c27a;text-shadow:none}
+.side-stage .side-label:before,.side-stage .side-label:after{content:"";width:1.8em;height:1px;background:linear-gradient(90deg,transparent,#e9c27a)}
+.side-stage .side-label:after{transform:rotate(180deg)}
+.side-stage .prize-photo{width:min(100%,clamp(120px,14vw,300px),30vh);border-radius:clamp(16px,1.6vw,28px)}
+.side-stage .prize-name{font-size:clamp(28px,min(3.2vw,6.6vh),84px);line-height:1.22;overflow-wrap:anywhere}
+.side-stage .sponsor-name{font-size:clamp(34px,min(4.2vw,8.4vh),110px);font-weight:900;line-height:1.22;letter-spacing:.1em;color:#ffe3a3;overflow-wrap:anywhere}
+.side-stage .sponsor-word{display:none}
+.side-stage.showing-result .prize-name{font-size:clamp(24px,min(2.6vw,5.4vh),68px)}
+.side-stage.showing-result .sponsor-name{font-size:clamp(30px,min(3.6vw,7vh),96px)}
+.side-stage.showing-result .prize-photo{width:min(100%,clamp(100px,11vw,240px),24vh)}
+/* 寬舞台的抽獎箱：中間欄只有標題、抽獎箱與按鈕，可以放大 */
+body.side-stage:not(.showing-result) .drum{width:clamp(320px,min(calc((100dvh - 470px) * 2.15),50vw),1100px)!important}
+body.side-stage.showing-result .drum{width:clamp(220px,min(calc((100dvh - 600px) * 2.15),34vw),680px)!important}
+body.side-stage.showing-result:has(#numbers .winner:nth-child(2)) .drum{width:clamp(180px,min(calc((100dvh - 820px) * 2.15),28vw),560px)!important}
+.side-stage #numbers.results{max-width:100%;flex-wrap:wrap;row-gap:clamp(6px,1vh,14px)}
+.side-stage .results .winner:not(.only){font-size:clamp(26px,min(2.6vw,5.4vh),68px)}
+.side-stage .results .winner.only{font-size:clamp(64px,min(10vw,17vh),220px)}
+body.side-stage.projecting .prize-main,body.side-stage.projecting .prize-sponsor{min-height:min(52vh,560px)}
+.side-stage.showing-result .drum{align-self:end}

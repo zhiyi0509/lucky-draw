@@ -213,11 +213,13 @@ function prizeLine(name,sponsor,image){
   const box=$("onPrize"),key=name+"|"+sponsor+"|"+(image?image.length+image.slice(-24):"");
   if(box.dataset.key===key)return;
   box.dataset.key=key;
-  const kids=[];
-  if(image){const img=el("img","prize-photo");img.src=image;img.alt="";kids.push(img);}
-  const t=el("div","prize-text");t.append(el("div","prize-name",name));
-  if(sponsor)t.append(el("div","prize-sponsor",sponsor+" 贊助"));
-  kids.push(t);box.replaceChildren(...kids);box.classList.toggle("has-photo",!!image);
+  // 左邊：本輪獎項（圖片＋名稱）；右邊：贊助者。寬螢幕投影時分放舞台左右兩側，其他畫面排在抽獎箱上方。
+  const main=el("div","prize-main");
+  if(image){const img=el("img","prize-photo");img.src=image;img.alt="";main.append(img);}
+  main.append(el("small","side-label","本輪獎項"),el("div","prize-name",name));
+  const kids=[main];
+  if(sponsor){const sp=el("div","prize-sponsor");sp.append(el("small","side-label","感謝贊助"),el("span","sponsor-name",sponsor),el("span","sponsor-word"," 贊助"));kids.push(sp);}
+  box.replaceChildren(...kids);box.classList.toggle("has-photo",!!image);
 }
 function list(){
   const area=$("prizes");
@@ -249,6 +251,12 @@ function fitNumbers(){
   grid.style.gridTemplateRows="repeat("+Math.ceil(count/columns)+", minmax(0, 1fr))";
   grid.style.fontSize=Math.max(.1,Math.floor(best*10)/10)+"px";
 }
+// 寬螢幕投影時，獎項（圖片、名稱）放在抽獎箱左邊、贊助者放右邊；9 位以上的號碼格需要全寬，仍排在上方。
+function sideStage(){
+  const body=document.body,w=document.querySelector(".board")?.clientWidth||0;
+  const on=body.classList.contains("projecting")&&!body.classList.contains("many-winners")&&w>=1000&&innerWidth/innerHeight>=1.45;
+  body.classList.toggle("side-stage",on);
+}
 function resultPage(r){
   const dense=r.numbers.length>8;
   document.body.classList.toggle("many-winners",dense);
@@ -259,17 +267,17 @@ function resultPage(r){
   r.numbers.forEach((n,i)=>{const w=el("span","winner"+(r.numbers.length===1?" only":""),shown(n));w.style.setProperty("--i",String(dense?Math.min(i,60):i));fragment.append(w);});
   grid.replaceChildren(fragment);
   $("stageStatus").textContent="恭喜中獎　·　本輪共 "+r.numbers.length+" 位";
-  fitNumbers();
+  sideStage();fitNumbers();
 }
 // 開獎格子依號碼池編號的格式顯示，例如 TW00001 → T W – – – – –。
 function codeShape(){return (projection?state.shape:state.pool?.[0])||"0000";}
 function tickets(chars,mode=""){
   const list=Array.from(chars),box=$("numbers");
-  document.body.classList.remove("many-winners");box.className=mode;box.style.setProperty("--n",String(list.length));
+  document.body.classList.remove("many-winners");sideStage();box.className=mode;box.style.setProperty("--n",String(list.length));
   box.replaceChildren(...list.map((c,i)=>{const t=el("span","ticket"+(/[A-Z]/.test(c)?" alpha":""),c);t.style.setProperty("--i",String(i));return t;}));
 }
 function showDrum(mode){
-  document.body.classList.remove("many-winners");
+  document.body.classList.remove("many-winners");sideStage();
   $("numbers").className="";$("numbers").replaceChildren();
   $("drum").hidden=false;$("stage").classList.remove("showing-result");document.body.classList.remove("showing-result");
   drumMode(mode);if(mode==="idle"||mode==="roll")drumRefill();
@@ -1282,6 +1290,7 @@ function setup(){
       try{const res=await cloudPost(state.online.url,{action:"claims",token:state.online.token});if(res.claims)await applyClaims(res.claims);}catch{}
     },30000);}
   new ResizeObserver(fitNumbers).observe($("numbers"));
+  new ResizeObserver(sideStage).observe(document.querySelector(".board"));
   new ResizeObserver(flowerArt).observe($("art"));
   new ResizeObserver(fxResize).observe($("fx"));
   new ResizeObserver(drumResize).observe($("drumCanvas"));

@@ -84,7 +84,12 @@
     const head='<div>會議編號</div><div class="num">'+esc(r.number)+'</div>';
     if(!r.prize){show("none",head+'<div>目前尚未中獎</div><div class="hint">'+(STAFF?'此號碼沒有中獎紀錄，不可領獎':'抽獎持續進行中，請稍後再查詢')+'</div>');if(STAFF)beep(false);return;}
     if(!r.staff){
-      show("win",head+'<div>🎉 恭喜中獎！</div><div class="big">'+esc(r.prize)+'</div><div class="hint">請核對會議編號，攜帶摸彩券到兌獎區領獎</div>'+(r.info?'<div class="info"><b>兌獎資訊</b>'+esc(r.info)+'</div>':''));
+      const info=r.info?'<div class="info"><b>兌獎資訊</b>'+esc(r.info)+'</div>':'';
+      if(r.justClaimed){show("done",head+'<div class="ok">✓ 完成領獎</div><div class="big">'+esc(r.prize)+'</div><div class="hint">已登記，謝謝您！</div>');return;}
+      if(r.claimed){show("done",head+'<div class="ok">✓ 已於 '+clock(r.claimed[0])+' 完成領獎</div><div class="big">'+esc(r.prize)+'</div>');return;}
+      show("win",head+'<div>🎉 恭喜中獎！</div><div class="big">'+esc(r.prize)+'</div><div class="hint">請核對會議編號，攜帶摸彩券到兌獎區領獎</div>'+info+
+        '<button type="button" class="claim" id="claimBtn">完成領獎</button><div class="hint">領到獎品後再按，登記後無法取消</div>');
+      $("claimBtn").onclick=()=>{if(confirm("確認已領到「"+r.prize+"」嗎？\n按下後會登記為已領獎，無法取消。"))run("memberClaim",r.number);};
       return;
     }
     if(r.justClaimed){show("done",head+'<div class="ok">✓ 已登記領取</div><div class="big">請發獎：'+esc(r.prize)+'</div>');beep(true);return;}
@@ -93,10 +98,10 @@
     $("claimBtn").onclick=()=>run("staffClaim",r.number);
   }
   function run(fn,value){
-    btn.disabled=true;btn.textContent=fn==="staffClaim"?"登記中…":"查詢中…";
+    btn.disabled=true;btn.textContent=/Claim$/.test(fn)?"登記中…":"查詢中…";
     const r=google.script.run.withSuccessHandler(res=>{btn.disabled=false;btn.textContent="查　詢";render(res);input.select();})
       .withFailureHandler(()=>{btn.disabled=false;btn.textContent="查　詢";show("err","網路忙碌，請稍後再試一次");});
-    if(!STAFF)return r.lookup(value,"");
+    if(!STAFF)return fn==="memberClaim"?r.memberClaim(value):r.lookup(value,"");
     const key=$("key").value;
     if(!key){btn.disabled=false;btn.textContent="查　詢";show("err","請先輸入上傳密碼");$("key").focus();return;}
     if(fn==="staffClaim")r.staffClaim(value,key,$("station").value.trim());else r.lookup(value,key);

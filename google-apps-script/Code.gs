@@ -221,17 +221,31 @@ function lookup(input, key) {
   if (!found) return { error: "查無此號碼「" + code + "」。請確認摸彩券上的號碼，例如 " + sample };
   const prize = part[found];
   const result = { number: found, prize, info: prize ? props.getProperty("INFO") || "" : "" };
-  // 兌獎人員版：密碼正確時一併回傳領取狀態
+  // 兌獎人員版：先確認密碼
   if (key) {
     if (!staffKey(key)) return { error: "兌獎密碼不正確，請重新輸入。", badKey: true };
     result.staff = true;
-    result.claimed = claimMap()[found] || null;
   }
+  // 中獎時一併回傳是否已領取，會員查詢頁據此顯示「完成領獎」或「已領取」
+  if (prize) result.claimed = claimMap()[found] || null;
   return result;
 }
 
 function staffKey(key) {
   return TOKEN !== "請改成自己的上傳密碼" && String(key || "") === TOKEN;
+}
+
+// 會員查詢頁：會員領到獎品後按「完成領獎」，登記到「領獎紀錄」。只能登記中獎號碼，不提供取消。
+function memberClaim(input) {
+  const found = lookup(input, "");
+  if (found.error || !found.prize) return found;
+  if (found.claimed) return found;
+  const res = recordClaim({ code: found.number, station: "會員查詢頁" });
+  if (res.already) { found.claimed = res.already; return found; }
+  if (!res.ok) return { error: res.error || "登記失敗，請再試一次。" };
+  found.claimed = res.claims[found.number];
+  found.justClaimed = true;
+  return found;
 }
 
 // 兌獎人員版查詢頁：中獎且未領取就登記領取。不提供取消，取消請在摸彩系統的「兌獎核對」操作。
