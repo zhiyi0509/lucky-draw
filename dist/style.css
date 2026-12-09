@@ -244,7 +244,55 @@ body[data-palette="blia"]{--wine:#8b1c22;--b1:#a62f37;--b2:#721419;--b3:#36060a;
 .board-foot .blia-icon{display:inline-block;width:13px;height:16px;background:#e9c799}
 @media(prefers-reduced-motion:reduce){.blia-mark{animation:none}}
 /* 會徽放在標題上方後，投影時抽獎箱再縮小一點 */
-.projecting:not(.showing-result) .drum,.projecting:not(.showing-result):has(.prize-line.has-photo) .drum{width:clamp(240px,calc((50dvh - 188px) * 2.15),min(64vw,1100px))}
+.projecting:not(.showing-result) .drum,.projecting:not(.showing-result):has(.prize-line.has-photo) .drum{width:clamp(240px,calc((50dvh - 210px) * 2.15),min(64vw,1100px))}
 .projecting.showing-result .drum{width:clamp(150px,min(calc((100dvh - 680px) * 2.15),34vw),520px)}
 .projecting.showing-result:has(.prize-line.has-photo) .drum{width:clamp(150px,min(calc((100dvh - 760px) * 2.15),30vw),440px)}
 .projecting.showing-result .prize-photo{width:clamp(56px,min(7vw,9vh),170px)}
+
+/* 獎項名稱跳脫金色主題：白色字、金色描邊與光暈；贊助者放大 */
+.prize-name{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#fff;
+  -webkit-text-stroke:1.5px #f1c86b;paint-order:stroke fill;filter:none;
+  text-shadow:0 0 18px rgba(255,214,120,.75),0 0 2px #fff,0 4px 10px rgba(60,0,10,.6)}
+.prize-sponsor{font-size:clamp(20px,2.2vw,32px);font-weight:700;letter-spacing:.12em;color:#ffe3a3}
+.projecting .prize-sponsor{font-size:clamp(24px,min(3vw,4.6vh),58px)}
+.showing-result .prize-sponsor{font-size:clamp(16px,1.7vw,26px)}
+.projecting.showing-result .prize-sponsor{font-size:clamp(20px,min(2.2vw,3.4vh),42px)}
+.many-winners .prize-sponsor{font-size:clamp(14px,1.4vw,22px)}
+/* 獎項資訊：預設排在抽獎箱上方（左圖、右名稱與贊助者） */
+.prize-line{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:clamp(12px,1.6vw,28px);row-gap:0}
+.prize-main{display:contents}
+.side-label{display:none}
+.prize-photo{grid-column:1;grid-row:1/span 2}
+.prize-name{grid-column:2;grid-row:1;align-self:end}
+.prize-sponsor{grid-column:2;grid-row:2;align-self:start}
+.prize-line:not(.has-photo){grid-template-columns:auto}
+.prize-line:not(.has-photo) .prize-name,.prize-line:not(.has-photo) .prize-sponsor{grid-column:1}
+.prize-line:not(.has-photo) .prize-name{align-self:center}
+/* 寬舞台：獎項（圖片、名稱）在左，贊助者在右，抽獎箱置中放大 */
+.side-stage .stage-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,44vw) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto;column-gap:clamp(16px,2.2vw,52px);align-items:center;justify-items:center;padding:4px clamp(28px,3.2vw,76px) 8px}
+.side-stage .stage-body>.ornament{grid-area:1/2}.side-stage #blessing{grid-area:2/2}.side-stage .drum{grid-area:3/2;margin:0}
+.side-stage #numbers{grid-area:4/2}.side-stage .stage-status{grid-area:5/2}.side-stage #draw{grid-area:6/2}
+.side-stage .prize-line{display:contents}
+.side-stage .prize-main,.side-stage .prize-sponsor{grid-row:1/-1;align-self:center;box-sizing:border-box;width:100%;max-width:600px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:clamp(10px,1.4vh,22px);margin:0;padding:clamp(18px,2.4vw,44px) clamp(10px,1vw,24px);border:1px solid #e9c27a66;border-radius:clamp(16px,1.6vw,30px);background:linear-gradient(180deg,#ffffff12,#3a061826);box-shadow:inset 0 0 0 6px #ffffff06,0 10px 40px #2a031240;animation:rise .9s .6s cubic-bezier(.2,.8,.2,1) both}
+.side-stage .prize-main{grid-column:1}
+.side-stage .prize-line .prize-sponsor{grid-column:3;animation-delay:.75s}
+.side-stage .prize-main>*,.side-stage .prize-sponsor>*{align-self:center}
+.side-stage .prize-sponsor:before{display:none}
+.side-stage .side-label{display:flex;align-items:center;gap:.7em;order:-1;font:700 clamp(22px,min(1.9vw,3.6vh),44px) var(--serif);letter-spacing:.24em;padding-left:.24em;color:#e9c27a;text-shadow:none}
+.side-stage .side-label{white-space:nowrap}
+.side-stage .side-label:before,.side-stage .side-label:after{content:"";flex:0 1 1.4em;min-width:.4em;height:1px;background:linear-gradient(90deg,transparent,#e9c27a)}
+.side-stage .side-label:after{transform:rotate(180deg)}
+.side-stage .prize-photo{width:min(100%,clamp(110px,12vw,260px),24vh);border-radius:clamp(16px,1.6vw,28px)}
+.side-stage #onPrize .prize-name{width:100%;font-size:clamp(44px,min(6.4vw,12vh),170px);line-height:1.18;overflow-wrap:normal}
+.side-stage #onPrize .sponsor-name{width:100%;font-size:clamp(56px,min(8.4vw,16vh),210px);font-weight:900;line-height:1.18;letter-spacing:.04em;color:#ffe3a3;overflow-wrap:normal}
+.side-stage .sponsor-word{display:none}
+.side-stage.showing-result .prize-photo{width:min(100%,clamp(100px,11vw,240px),20vh)}
+/* 寬舞台的抽獎箱：中間欄只有標題、抽獎箱與按鈕，可以放大 */
+body.side-stage:not(.showing-result) .drum{width:clamp(320px,min(calc((100dvh - 470px) * 2.15),44vw),1100px)!important}
+body.side-stage.showing-result .drum{width:clamp(220px,min(calc((100dvh - 600px) * 2.15),34vw),680px)!important}
+body.side-stage.showing-result:has(#numbers .winner:nth-child(2)) .drum{width:clamp(180px,min(calc((100dvh - 820px) * 2.15),28vw),560px)!important}
+.side-stage #numbers.results{max-width:100%;flex-wrap:wrap;row-gap:clamp(6px,1vh,14px)}
+.side-stage .results .winner:not(.only){font-size:clamp(26px,min(2.6vw,5.4vh),68px)}
+.side-stage .results .winner.only{font-size:clamp(64px,min(10vw,17vh),220px)}
+body.side-stage.projecting .prize-main,body.side-stage.projecting .prize-sponsor{min-height:min(52vh,560px)}
+.side-stage.showing-result .drum{align-self:end}

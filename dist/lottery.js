@@ -114,6 +114,29 @@ const Lottery = (() => {
     requireValue(protectedNumbers.every(n=>allowed.has(n)),"號碼池須保留已中獎及已預留的號碼。");
     s.pool=pool;s.poolText=text.trim();s.display="ready";
   }
+  // 舞台與開獎紀錄的號碼顯示方式：只顯示後幾碼（不含英文字母）。
+  // mode："auto"（預設，取最少且不會重複的位數）、"full"（完整會議編號）或 "3"～"6"（固定後幾碼）。
+  function suffixUnique(pool,k) {
+    const seen=new Set();
+    for(const code of pool){const c=parseCode(code);if(!c)return false;const t=c.digits.padStart(k,"0").slice(-k);if(seen.has(t))return false;seen.add(t);}
+    return true;
+  }
+  function displayDigits(pool,mode="auto") {
+    if(!pool?.length||mode==="full")return 0;
+    if(mode&&mode!=="auto"){const k=Number(mode);return suffixUnique(pool,k)?k:0;}
+    const width=Math.max(...pool.map(c=>parseCode(c)?.digits.length??0));
+    for(let k=1;k<=width;k++)if(suffixUnique(pool,k))return k;
+    return 0;
+  }
+  function showCode(code,k) {
+    const c=k?parseCode(code):null;
+    return c?c.digits.padStart(k,"0").slice(-k):String(code);
+  }
+  function setNumberDisplay(s,mode) {
+    requireValue(["auto","full","3","4","5","6"].includes(mode),"請選擇號碼顯示方式。");
+    if(mode!=="auto"&&mode!=="full")requireValue(suffixUnique(s.pool,Number(mode)),"只顯示後 "+mode+" 碼時，有號碼會重複，請選擇更多位數或「自動」。");
+    s.numberDisplay=mode;
+  }
   function parseEndings(text,digitPlace) {
     const parts=String(text??"").normalize("NFKC").trim().split(/[\s,、;]+/u).filter(Boolean);
     const two=digitPlace==="lastTwo";
@@ -302,6 +325,6 @@ const Lottery = (() => {
   }
   return {defaultBrand,initial,parseNumbers,remaining,available,sample,setPool,configure,draw,
     activeIds,savePrize,removePrize,drawRound,lookup,winners,voidAndRedraw,claim,unclaim,setRoster,awardedIn,
-    parseCode,key,resolve,match,person,migrate,importPrizes,mergeClaims};
+    parseCode,key,resolve,match,person,migrate,importPrizes,mergeClaims,displayDigits,showCode,setNumberDisplay};
 })();
 if (typeof module!=="undefined") module.exports=Lottery;

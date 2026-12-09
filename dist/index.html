@@ -29,7 +29,9 @@
 <label>舞台色系<select id="palette"><option value="blia">佛光紅（會徽色）</option><option value="plum">典雅棗紅</option><option value="jade">翡翠青綠</option><option value="indigo">深靛藍</option></select></label>
 <label>左上角 Logo<input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
 <div class="logo-tools"><span class="seal" id="logoPreview" aria-label="Logo 預覽">❀</span><button type="button" class="outline" id="restoreLogo">使用預設圖樣</button></div>
-<button class="solid">儲存系統主題</button></form><form id="poolForm" class="paper"><h2>參加摸彩號碼</h2><p>輸入實際發出的會議編號，可混用區間及個別編號，也可有多種開頭。例如 TW00001-TW02000, TW02005, MY001-MY050。</p><label for="pool">有效號碼</label><textarea id="pool" rows="4" placeholder="請輸入本次實際參加的號碼"></textarea><p id="poolCount"></p><button class="solid">儲存號碼池</button></form></div>
+<button class="solid">儲存系統主題</button></form><form id="poolForm" class="paper"><h2>參加摸彩號碼</h2><p>輸入實際發出的會議編號，可混用區間及個別編號，也可有多種開頭。例如 TW00001-TW02000, TW02005, MY001-MY050。</p><label for="pool">有效號碼</label><textarea id="pool" rows="4" placeholder="請輸入本次實際參加的號碼"></textarea><p id="poolCount"></p>
+<label for="numberDisplay">舞台與開獎紀錄的號碼顯示方式</label><select id="numberDisplay"><option value="auto">自動：只顯示後幾碼（取最少且不重複的位數）</option><option value="full">完整會議編號（含英文字母）</option><option value="3">後 3 碼</option><option value="4">後 4 碼</option><option value="5">後 5 碼</option><option value="6">後 6 碼</option></select><p id="displayNote"></p>
+<button class="solid">儲存號碼池</button></form></div>
 <form id="prizeForm" class="paper"><h2>獎項與抽法</h2>
 <div class="import-box"><p>可用 Excel 或 CSV 一次匯入全部獎項。欄位：獎品名稱、贊助者、名額，可另加單位、抽法（現場隨機／後台預設／末一碼／末兩碼）、尾數或預設號碼、備註。</p>
 <div class="prize-tools"><button type="button" class="outline" id="importPrizes">匯入獎項清單</button><button type="button" class="text-button" id="exportPrizes">下載目前獎項（可當範本）</button></div><input id="prizeFile" type="file" accept=".xlsx,.csv,.txt" hidden></div><label for="pick">選擇編輯的獎項</label><select id="pick"></select><div class="prize-tools"><button type="button" class="outline" id="addPrize">新增獎項</button><button type="button" class="text-button" id="deletePrize">刪除此獎項</button></div>
@@ -58,7 +60,7 @@
 <label>Google Apps Script 網址<input id="onlineUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
 <label>上傳密碼<input id="onlineToken" type="password" autocomplete="off"></label>
 <label>兌獎資訊（中獎時顯示在查詢頁，例如地點、時間、應攜帶的證件）<textarea id="onlineInfo" rows="3" maxlength="600" placeholder="例如：請於 12:00–14:00 攜帶摸彩券至一樓大廳兌獎區領獎"></textarea></label>
-<p class="health-line" id="onlineStatus"></p><div class="prize-tools" id="cloudTools" hidden><button type="button" class="outline" id="cloudLoad">載入雲端資料</button><button type="button" class="text-button" id="cloudOverwrite">以這台電腦的資料覆蓋雲端</button></div><div class="prize-tools"><button class="solid">儲存並立即同步</button><a class="text-button" id="onlineOpen" target="_blank" rel="noopener" hidden>開啟查詢頁</a></div>
+<p class="health-line" id="onlineStatus"></p><div class="prize-tools" id="cloudTools" hidden><button type="button" class="outline" id="cloudLoad">載入雲端資料</button><button type="button" class="text-button" id="cloudOverwrite">以這台電腦的資料覆蓋雲端</button></div><div class="prize-tools"><button class="solid">儲存並立即同步</button><a class="text-button" id="onlineOpen" target="_blank" rel="noopener" hidden>開啟查詢頁</a><a class="text-button" id="staffOpen" target="_blank" rel="noopener" hidden>開啟兌獎人員版查詢頁</a></div>
 <div class="cloud-share" id="cloudShare" hidden><strong>其他設備免設定</strong><p>用下面的檔案或連結開啟，就會自動連結雲端並載入最新資料，不必再輸入網址與密碼。內含上傳密碼，只給工作人員使用。</p>
 <div class="prize-tools"><button type="button" class="outline" id="cloudFile">下載已連結雲端的 Lottery.html</button><button type="button" class="outline" id="cloudLink">複製設定連結</button></div></div></form>
 </div></section>
