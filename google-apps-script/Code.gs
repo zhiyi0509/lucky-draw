@@ -19,10 +19,12 @@ function doGet(e) {
   const props = PropertiesService.getScriptProperties();
   const page = HtmlService.createTemplateFromFile("Lookup");
   page.staff = e && e.parameter && e.parameter.staff ? "1" : "";
+  // 瀏覽器分頁名稱：會員查詢頁與工作人員兌獎頁分開顯示，方便兌獎人員分辨
+  const tabTitle = page.staff ? "工作人員兌獎查詢" : "中獎查詢";
   page.title = props.getProperty("TITLE") || "摸彩中獎查詢";
   page.sample = props.getProperty("SAMPLE") || "TW00001";
   return page.evaluate()
-    .setTitle("中獎查詢")
+    .setTitle(tabTitle)
     .addMetaTag("viewport", "width=device-width, initial-scale=1");
 }
 
