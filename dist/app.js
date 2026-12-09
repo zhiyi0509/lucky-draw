@@ -732,10 +732,65 @@ function renderCloudShare(){
   const on=!!(state.online.url&&state.online.token);
   $("cloudShare").hidden=!on;
   $("cloudFile").hidden=!PRISTINE;$("cloudLink").hidden=!/^https?:$/.test(location.protocol);
+  // 網站版：顯示網站是否已記住試算表（cloud.json）
+  const site=$("siteCloud"),web=/^https?:$/.test(location.protocol);
+  site.hidden=!web;
+  if(web&&siteCloudUrl!==null){
+    if(on&&siteCloudUrl===state.online.url)site.textContent="✓ 網站已記住這個試算表。其他設備直接開啟網址，輸入一次上傳密碼就會載入資料。";
+    else if(on)site.textContent="網站還沒記住這個試算表：請把上面的 Apps Script 網址填到 GitHub 儲存庫的 cloud.json（見 README），其他設備就只要輸入密碼。";
+    else site.textContent=siteCloudUrl?"網站已設定試算表，可按「輸入密碼載入雲端資料」。":"";
+  }
+  $("siteCloudLoad").hidden=!(web&&!on&&siteCloudUrl);
+}
+// 網站記住的試算表：GitHub Pages 上與 Lottery.html 同一層的 cloud.json（只放 Apps Script 網址，不放密碼）。
+// 新設備開啟網址時，只要輸入一次上傳密碼就會載入雲端活動資料，之後這台設備會記住。
+const SKIP_KEY=KEY+".cloudSkip";
+let siteCloudUrl=null,siteCloudTask=null;
+function siteCloud(){
+  return siteCloudTask??=(async()=>{
+    let url="";
+    if(!projection&&/^https?:$/.test(location.protocol))try{
+      const res=await fetch(new URL("cloud.json",location.href)+"?t="+Date.now(),{cache:"no-store"});
+      const v=res.ok?String((await res.json()).url||"").trim():"";
+      if(/^https:\/\/script\.google\.com\/.+\/exec$/.test(v))url=v;
+    }catch{}
+    siteCloudUrl=url;renderCloudShare();return url;
+  })();
+}
+function askCloudPassword(url){
+  return new Promise(resolve=>{
+    const box=el("dialog","cloud-dialog");
+    const form=el("form");form.method="dialog";
+    const input=el("input");input.type="password";input.autocomplete="current-password";input.placeholder="上傳密碼";input.required=true;
+    const msg=el("p","cloud-dialog-msg");
+    const ok=el("button","solid","載入");ok.type="submit";
+    const skip=el("button","text-button","先不要");skip.type="button";
+    form.append(el("h2","","載入雲端活動資料"),
+      el("p","","輸入上傳密碼，就會從 Google 試算表載入最新的獎項、號碼池、參加名單與開獎、領獎紀錄。這台設備之後會記住，不必再輸入。"),
+      el("label","","上傳密碼"),input,msg,(()=>{const r=el("div","prize-tools");r.append(ok,skip);return r;})());
+    box.append(form);document.body.append(box);
+    const close=v=>{box.close();box.remove();resolve(v);};
+    skip.onclick=()=>{try{localStorage.setItem(SKIP_KEY,url);}catch{}close(false);};
+    box.addEventListener("cancel",e=>{e.preventDefault();skip.click();});
+    form.onsubmit=async e=>{
+      e.preventDefault();ok.disabled=true;msg.textContent="載入中…";
+      try{await cloudPost(url,{action:"load",token:input.value,since:Date.now()});}   // 先確認密碼，不下載資料
+      catch(err){msg.textContent=/密碼/.test(err.message)?"密碼不正確，請再輸入一次。":"無法連線："+err.message;ok.disabled=false;input.select();return;}
+      try{localStorage.removeItem(SKIP_KEY);}catch{}
+      close(await connectPreset({url,token:input.value}));
+    };
+    box.showModal();input.focus();
+  });
+}
+async function offerSiteCloud(force=false){
+  if(state.online.url)return false;
+  const url=await siteCloud();if(!url)return false;
+  let skipped="";try{skipped=localStorage.getItem(SKIP_KEY)||"";}catch{}
+  if(skipped===url&&!force)return false;
+  return askCloudPassword(url);
 }
 // 由專用檔或設定連結開啟：自動連結雲端並載入資料
-async function connectPreset(){
-  const preset=presetCloud();
+async function connectPreset(preset=presetCloud()){
   if(/[#&]cloud=/.test(location.hash))history.replaceState(null,"",location.pathname+location.search);
   if(!preset||(preset.url===state.online.url&&preset.token===state.online.token))return false;
   try{
@@ -759,6 +814,7 @@ function scheduleSync(delay=300){
   sync.dirty=true;clearTimeout(sync.timer);
   sync.timer=setTimeout(()=>{sync.chain=sync.chain.then(runSync);},delay);
 }
+function textHash(t){let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)+t.length.toString(36);}
 async function runSync(){
   if(!sync.dirty||!state.online.url)return;
   sync.dirty=false;sync.status="syncing";renderHealth();
@@ -766,11 +822,15 @@ async function runSync(){
     winners:Lottery.winners(state).map(w=>[format(w.number),w.round.name]),codes:state.pool,
     state:JSON.stringify(state),base:cloudMeta().savedAt,info:state.online.info||"",
     log:state.history.flatMap(r=>r.numbers.map(n=>[r.round,new Date(r.time).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}),r.name,r.sponsor,format(n),r.voided?.includes(n)?"已作廢":r.replaces?"補抽":"有效"]))};
+  // 試算表上可直接查看的「獎項設定」「參加名單」：內容有變才上傳
+  const tables={"獎項設定":Backup.prizeRows(state),"參加名單":Backup.rosterRows(state)},sent=cloudMeta().tables||{},hashes={};
+  for(const [name,rows] of Object.entries(tables)){const h=textHash(JSON.stringify(rows));hashes[name]=h;if(sent[name]!==h)(payload.tables??={})[name]=rows;}
   try{
     const data=await cloudPost(state.online.url,payload);
     if(data.conflict){sync.status="conflict";sync.cloudAt=data.savedAt;renderHealth();return;}
     sync.oldScript=!data.version;
     if(data.savedAt)setCloudMeta({savedAt:data.savedAt,dirty:sync.dirty});
+    if(data.version>=5)setCloudMeta({tables:hashes});
     sync.status="ok";sync.time=Date.now();
   }catch(e){
     sync.status="error";sync.message=e.message==="Failed to fetch"?"網路連線失敗":e.message;
@@ -1277,6 +1337,7 @@ function setup(){
   $("station").value=stationName();
   $("station").onchange=()=>{try{localStorage.setItem(STATION_KEY,$("station").value.trim());}catch{}};
   $("cloudFile").onclick=downloadCloudFile;$("cloudLink").onclick=copyCloudLink;
+  $("siteCloudLoad").onclick=()=>offerSiteCloud(true);siteCloud();
   $("claimInput").oninput=()=>{if(!$("claimInput").value.trim())claimView();};
   $("exportBranch").onclick=()=>download(Backup.writeXlsx([{name:"依分會中獎名單",rows:Backup.branchRows(state),widths:[12,14,12,10,28,12,7,9]}]),"分會中獎名單_"+stamp()+".xlsx",XLSX_TYPE);
   $("importRoster").onclick=async ()=>{
@@ -1329,7 +1390,7 @@ function setup(){
   window.addEventListener("storage",e=>{if((e.key===KEY||e.key===null) && !(projection && window.opener)){try{state=read();render();}catch(err){note(err.message);}}});
   window.addEventListener("pageshow",()=>{try{state=read();render();if(projection&&window.opener)window.opener.postMessage({type:"blia-stage-ready"},location.protocol==="file:"?"*":location.origin);}catch(err){note(err.message);}});
   if(!projection){loadAutoBackup();
-    connectPreset().then(done=>{if(!done){if(state.online.url)cloudCheck();else scheduleSync();}});
+    connectPreset().then(async done=>{if(!done&&!state.online.url)done=await offerSiteCloud();if(!done){if(state.online.url)cloudCheck().then(()=>{if(!cloudMeta().tables&&sync.status!=="conflict")scheduleSync(1500);});else scheduleSync();}});
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)cloudCheck();});
     // 不在兌獎頁時，每 30 秒取回其他櫃台的領獎紀錄，讓主控台的備份與統計也包含領獎資料
     setInterval(async ()=>{

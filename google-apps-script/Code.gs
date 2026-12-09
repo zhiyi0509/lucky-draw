@@ -12,7 +12,8 @@ const STATE_SHEET = "系統資料";   // 完整活動資料（換設備時自動
 const STATE_CHUNK = 40000;       // 每格最多 5 萬字，分段存放
 const CLAIM_SHEET = "領獎紀錄";   // 多台兌獎電腦共用，每次領取或取消新增一列
 const LOG_SHEET = "開獎紀錄";     // 每輪開獎結果，方便直接查看
-const VERSION = 4;
+const VIEW_SHEETS = ["獎項設定", "參加名單"];   // 摸彩系統的設定，方便在試算表直接查看（修改請在摸彩系統）
+const VERSION = 5;
 
 // 查詢頁。網址加上 ?staff=1 為兌獎人員版：輸入上傳密碼後可直接登記領取（不能取消）。
 function doGet(e) {
@@ -65,6 +66,11 @@ function doPost(e) {
     }
     writeSheet(SHEET_NAME, [["會議編號", "獎品"]].concat(winners));
     writeSheet(CODES_SHEET, [["會議編號"]].concat(codes.map(c => [c])));
+    // 獎項設定、參加名單：內容有變動時，摸彩系統才會送來
+    if (data.tables) VIEW_SHEETS.forEach(name => {
+      const rows = data.tables[name];
+      if (Array.isArray(rows) && rows.length) writeSheet(name, tableRows(rows));
+    });
     if (Array.isArray(data.log)) writeSheet(LOG_SHEET, [["輪次", "時間", "獎項", "贊助者", "會議編號", "狀態"]].concat(data.log.map(row => [0, 1, 2, 3, 4, 5].map(i => String(row[i] == null ? "" : row[i])))));
     props.setProperty("TITLE", String(data.title || "").slice(0, 120));
     props.setProperty("INFO", String(data.info || "").slice(0, 600));
@@ -131,6 +137,15 @@ function recordClaim(data) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// 轉成文字，並補齊每列的欄數；開頭是 = + - @ 的內容前面加 '，避免被當成公式
+function tableRows(rows) {
+  const width = Math.max(...rows.map(r => Array.isArray(r) ? r.length : 0), 1);
+  return rows.map(r => Array.from({ length: width }, (_, i) => {
+    const v = Array.isArray(r) && r[i] != null ? String(r[i]) : "";
+    return /^[=+\-@]/.test(v) ? "'" + v : v;
+  }));
 }
 
 function writeSheet(name, rows) {
