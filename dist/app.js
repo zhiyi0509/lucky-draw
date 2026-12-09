@@ -1,7 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const KEY="blia.assembly.2026.lottery.v1";
-const APP_VERSION="版本 2026-12-13・兌獎加速";
+const APP_VERSION="版本 2026-12-14・佛光會徽";
 // 單一檔案版（Lottery.html）在任何修改前先留一份原始內容，用來產生「已連結雲端」的專用檔。
 const PRISTINE=[...document.scripts].some(x=>x.src)?"":"<!doctype html>\n"+document.documentElement.outerHTML;
 // 其他設備免設定：專用檔內的 BLIA_CLOUD，或設定連結網址中的 #cloud=…
@@ -76,7 +76,8 @@ function show(v){
 function setLogo(node,logo) {
   if(node.dataset.src===logo)return;
   node.dataset.src=logo;
-  if(!logo){node.textContent="❀";return;}
+  node.classList.toggle("blia",!logo); // 未上傳 Logo 時使用佛光會會徽
+  if(!logo){node.replaceChildren();return;}
   const img=el("img");img.src=logo;img.alt="";node.replaceChildren(img);
 }
 function renderBrand(){

@@ -18,7 +18,7 @@ const Lottery = (() => {
     ["黃敏惠","全聯禮券",0,"份","總額 30,000 元"],
     ["朱唐妹","海能量水果清潔液＋環境清潔液禮盒",30,"份",""]
   ];
-  const defaultBrand={title:"國際佛光會中華總會",event:"2026 會員大會",logo:"",palette:"plum"};
+  const defaultBrand={title:"國際佛光會中華總會",event:"2026 會員大會",logo:"",palette:"blia"};
   function initial() {
     return {brand:{...defaultBrand},version:1, rev:0, poolText:"", pool:[], selected:0, batch:1, history:[], display:"ready",
       roster:[], claims:{}, online:{url:"",token:""},
