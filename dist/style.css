@@ -296,3 +296,6 @@ body.side-stage.showing-result:has(#numbers .winner:nth-child(2)) .drum{width:cl
 .side-stage .results .winner.only{font-size:clamp(64px,min(10vw,17vh),220px)}
 body.side-stage.projecting .prize-main,body.side-stage.projecting .prize-sponsor{min-height:min(52vh,560px)}
 .side-stage.showing-result .drum{align-self:end}
+.update-bar{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px 12px 10px 18px;border-radius:12px;background:#8b1c22;color:#fff;font-weight:700;box-shadow:0 8px 28px #0005}
+.update-bar button{flex:none;border:0;border-radius:8px;padding:8px 16px;background:#f1c86b;color:#5a1016;font-weight:800;cursor:pointer}
+.projecting .update-bar{display:none}
