@@ -2,6 +2,8 @@
 const $=id=>document.getElementById(id);
 const KEY="blia.assembly.2026.lottery.v1";
 const APP_VERSION="版本 2026-12-15・後幾碼顯示";
+// 產生 Lottery.html 時會換成這一版的識別碼，網站版用來判斷網站上是否已有新版本
+const BUILD_ID="dev";
 // 單一檔案版（Lottery.html）在任何修改前先留一份原始內容，用來產生「已連結雲端」的專用檔。
 const PRISTINE=[...document.scripts].some(x=>x.src)?"":"<!doctype html>\n"+document.documentElement.outerHTML;
 // 其他設備免設定：專用檔內的 BLIA_CLOUD，或設定連結網址中的 #cloud=…
@@ -1257,7 +1259,7 @@ function setup(){
     }catch(err){note("無法匯入名單："+err.message);}
   };
   $("pickAuto").onclick=pickAutoBackup;
-  $("version").textContent=APP_VERSION;
+  $("version").textContent=APP_VERSION+(BUILD_ID==="dev"?"":"・"+BUILD_ID.slice(0,7));
   for(const form of Object.keys(DRAFT_FORMS))for(const type of ["input","change"])$(DRAFT_FORMS[form]).addEventListener(type,e=>{if(e.target.id!=="pick"&&e.target.type!=="file")draftSave(form);});
   window.addEventListener("beforeunload",e=>{if(!projection&&draftPending()){e.preventDefault();e.returnValue="";}});
   checkStorage();
@@ -1313,5 +1315,31 @@ function setup(){
   new ResizeObserver(drumResize).observe($("drumCanvas"));
   document.addEventListener("visibilitychange",drumStart);
   document.addEventListener("visibilitychange",fxStart);render();flowerArt();
+}
+// 網站版（GitHub Pages）：檢查網站上是否已有新版本。合併更新後，不必等瀏覽器的快取過期。
+// 剛開啟頁面時發現新版就直接重新載入；使用中發現新版則在畫面上方提醒，由工作人員按「立即更新」。
+let updateFound=false;
+async function checkUpdate(atStart){
+  if(projection||updateFound||BUILD_ID==="dev"||!/^https?:$/.test(location.protocol))return;
+  try{
+    const page=location.origin+location.pathname;
+    const res=await fetch(page+"?update="+Date.now(),{cache:"no-store"});
+    const id=res.ok&&(await res.text()).match(/const BUILD_ID="([0-9a-f]+)"/)?.[1];
+    if(!id||id===BUILD_ID)return;
+    updateFound=true;
+    await fetch(page,{cache:"reload"}).catch(()=>{});   // 讓瀏覽器快取換成新版，重新載入時才會拿到新的
+    // 每個新版本只自動重新載入一次，避免網站還沒更新完成時一直重新整理
+    let tried="";try{tried=sessionStorage.getItem(KEY+".update")||"";sessionStorage.setItem(KEY+".update",id);}catch{}
+    if(atStart&&tried!==id&&!pending&&!busy(state)){location.reload();return;}
+    const bar=el("div","update-bar");bar.setAttribute("role","status");
+    const go=el("button","","立即更新");go.onclick=()=>{if(pending||busy(state)){note("請等這一輪開獎完成後再更新。");return;}location.reload();};
+    bar.append(el("span","","系統有新版本。資料都已保存，更新不會遺失。"),go);
+    document.body.append(bar);
+  }catch{}
+}
+if(!projection){
+  setTimeout(()=>checkUpdate(true),1500);
+  setInterval(()=>{if(!document.hidden)checkUpdate(false);},120000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false);});
 }
 try{setup();}catch(e){$("draw").disabled=true;note("無法載入活動："+e.message);}
