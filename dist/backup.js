@@ -282,6 +282,6 @@ const Backup = (() => {
     if(data?.version!==1||!Array.isArray(data.history)||!Array.isArray(data.prizes))throw Error("備份檔的還原資料格式不正確。");
     return L.migrate(data);
   }
-  return {writeXlsx,readXlsx,parseCsv,decodeText,csv,rosterFromRows,readTable,winnerRows,branchRows,backupSheets,backupXlsx,restoreXlsx,modeLabel,prizesFromRows,readPrizeTable,prizeTemplate};
+  return {prizeRows,rosterRows,writeXlsx,readXlsx,parseCsv,decodeText,csv,rosterFromRows,readTable,winnerRows,branchRows,backupSheets,backupXlsx,restoreXlsx,modeLabel,prizesFromRows,readPrizeTable,prizeTemplate};
 })();
 if (typeof module!=="undefined") module.exports=Backup;
