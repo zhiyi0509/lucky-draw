@@ -23,6 +23,8 @@
   .big{font-size:34px;font-weight:700;color:#79253e;margin-top:6px}
   .hint{font-size:20px;color:#6d625a;margin-top:10px}
   .tip{font-size:18px;color:#6d625a;margin:10px 0 0;text-align:center}
+  .info{margin-top:14px;padding:14px;border-radius:10px;background:#fff;border:2px dashed #d9a441;font-size:22px;color:#4a3a33;white-space:pre-line;text-align:left}
+  .info b{display:block;color:#79253e;margin-bottom:4px}
   input{text-transform:uppercase}
 </style>
 </head>
@@ -30,9 +32,9 @@
 <header><h1>中獎查詢</h1><p><?= title ?></p></header>
 <main>
   <form id="f">
-    <label for="n">請輸入完整的會議編號</label>
+    <label for="n">請輸入摸彩券上的號碼</label>
     <input id="n" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="20" placeholder="例如 <?= sample ?>">
-    <p class="tip">請照摸彩券上的編號輸入，例如 <?= sample ?></p>
+    <p class="tip">可輸入完整會議編號（例如 <?= sample ?>），或只輸入後面的數字</p>
     <button id="b">查　詢</button>
   </form>
   <div id="result" role="status" aria-live="polite"></div>
@@ -47,7 +49,7 @@
     google.script.run.withSuccessHandler(r=>{
       btn.disabled=false;btn.textContent="查　詢";
       if(r.error)return show("err",esc(r.error));
-      if(r.prize)show("win",'<div>會議編號</div><div class="num">'+esc(r.number)+'</div><div>🎉 恭喜中獎！</div><div class="big">'+esc(r.prize)+'</div><div class="hint">請核對會議編號，攜帶摸彩券到兌獎區領獎</div>');
+      if(r.prize)show("win",'<div>會議編號</div><div class="num">'+esc(r.number)+'</div><div>🎉 恭喜中獎！</div><div class="big">'+esc(r.prize)+'</div><div class="hint">請核對會議編號，攜帶摸彩券到兌獎區領獎</div>'+(r.info?'<div class="info"><b>兌獎資訊</b>'+esc(r.info)+'</div>':''));
       else show("none",'<div>會議編號</div><div class="num">'+esc(r.number)+'</div><div>目前尚未中獎</div><div class="hint">抽獎持續進行中，請稍後再查詢</div>');
     }).withFailureHandler(()=>{
       btn.disabled=false;btn.textContent="查　詢";
