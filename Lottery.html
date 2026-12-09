@@ -304,6 +304,11 @@ body.side-stage.projecting .prize-main,body.side-stage.projecting .prize-sponsor
 .update-bar{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px 12px 10px 18px;border-radius:12px;background:#8b1c22;color:#fff;font-weight:700;box-shadow:0 8px 28px #0005}
 .update-bar button{flex:none;border:0;border-radius:8px;padding:8px 16px;background:#f1c86b;color:#5a1016;font-weight:800;cursor:pointer}
 .projecting .update-bar{display:none}
+/* 獎品圖片完整顯示在方框內（不裁切），四周留白；圖片本身已是白底 */
+.prize-photo,.item .thumb,#prizeImagePreview{object-fit:contain;background:#fff;box-sizing:border-box}
+.prize-photo{padding:6%}
+.item .thumb{padding:3px}
+#prizeImagePreview{padding:6px}
 </style>
 </head><body>
 <header class="mast"><div class="brand"><span class="seal" data-logo aria-hidden="true">❀</span><div><strong data-brand>國際佛光會中華總會</strong><small data-event>2026 會員大會</small></div></div>
@@ -998,7 +1003,7 @@ const $=id=>document.getElementById(id);
 const KEY="blia.assembly.2026.lottery.v1";
 const APP_VERSION="版本 2026-12-15・後幾碼顯示";
 // 產生 Lottery.html 時會換成這一版的識別碼，網站版用來判斷網站上是否已有新版本
-const BUILD_ID="89a552e79961";
+const BUILD_ID="099f47e54b65";
 // 單一檔案版（Lottery.html）在任何修改前先留一份原始內容，用來產生「已連結雲端」的專用檔。
 const PRISTINE=[...document.scripts].some(x=>x.src)?"":"<!doctype html>\n"+document.documentElement.outerHTML;
 // 其他設備免設定：專用檔內的 BLIA_CLOUD，或設定連結網址中的 #cloud=…
@@ -1058,6 +1063,15 @@ function checkStorage(){
 }
 function note(message){const box=$("notice");box.textContent=message;box.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>box.hidden=true,5500);}
 function busy(s){return s.display==="result" && Date.now()-(s.history.at(-1)?.time??0)<2300;}
+// 存入瀏覽器。空間不足時，先清掉還沒按「儲存」的設定草稿再試一次，確保開獎與領獎紀錄能存進去。
+function store(text){
+  const full=e=>e&&(e.name==="QuotaExceededError"||e.code===22||/quota/i.test(e.message));
+  try{localStorage.setItem(KEY,text);return;}catch(e){if(!full(e))throw e;}
+  try{localStorage.removeItem(DRAFT_KEY);localStorage.removeItem(KEY+".check");localStorage.setItem(KEY,text);return;}
+  catch(e){if(!full(e))throw e;}
+  const mb=(text.length*2/1048576).toFixed(1);
+  throw Error("瀏覽器儲存空間已滿（活動資料約 "+mb+" MB），這次變更沒有存進來。請到「活動設定」移除部分獎品圖片或 Logo 後再試一次。");
+}
 async function change(fn,success,onError=note){
   if(pending){onError('操作進行中，請稍候。');return false;}
   pending=true;
@@ -1066,7 +1080,7 @@ async function change(fn,success,onError=note){
     await navigator.locks.request(KEY,()=>{
       const fresh=read();
       if(busy(fresh))throw Error("本輪正在揭曉，請稍候。");
-      fn(fresh);fresh.rev++;localStorage.setItem(KEY,JSON.stringify(fresh));state=fresh;
+      fn(fresh);fresh.rev++;store(JSON.stringify(fresh));state=fresh;
     });
     render();afterSave();if(success)note(typeof success==="function"?success():success);return true;
   }catch(e){onError(e.message);return false;}finally{pending=false;}
@@ -1095,26 +1109,46 @@ function renderBrand(){
   document.querySelectorAll("[data-logo]").forEach(node=>setLogo(node,brand.logo));
 }
 // 縮小圖片以節省空間：最長邊 max 像素；有透明背景用 PNG，否則用 JPEG。
-async function shrinkImage(file,max){
-  if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type))throw Error("請選擇 PNG、JPG 或 WebP 圖檔。");
-  const url=URL.createObjectURL(file);
+// 獎品圖片一律縮小並存成白底 JPG（舞台上的圖框本來就是白底），每張約 30～80 KB。
+// 瀏覽器只給每個網站約 5 MB 的儲存空間，透明背景的 PNG 一張可能就有數百 KB，十幾張就會放不下。
+const IMAGE_LIMIT=80000;
+async function shrinkImage(source,max=480){
+  const isFile=typeof source!=="string";
+  if(isFile&&!/^image\/(png|jpeg|webp|gif)$/.test(source.type))throw Error("請選擇 PNG、JPG 或 WebP 圖檔。");
+  const url=isFile?URL.createObjectURL(source):source;
   try{
     const img=new Image();img.src=url;await img.decode();
-    const scale=Math.min(1,max/Math.max(img.width,img.height));
-    const canvas=document.createElement("canvas");
-    canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
-    const g=canvas.getContext("2d");g.drawImage(img,0,0,canvas.width,canvas.height);
-    const px=g.getImageData(0,0,canvas.width,canvas.height).data;let alpha=false;
-    for(let i=3;i<px.length;i+=16)if(px[i]<250){alpha=true;break;}
-    return alpha?canvas.toDataURL("image/png"):canvas.toDataURL("image/jpeg",.82);
-  }finally{URL.revokeObjectURL(url);}
+    let out="";
+    for(const [size,quality] of [[max,.82],[max,.7],[Math.round(max*.8),.7],[Math.round(max*.65),.65]]){
+      const scale=Math.min(1,size/Math.max(img.width,img.height));
+      const canvas=document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+      const g=canvas.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,canvas.width,canvas.height);g.drawImage(img,0,0,canvas.width,canvas.height);
+      out=canvas.toDataURL("image/jpeg",quality);
+      if(out.length<=IMAGE_LIMIT)break;
+    }
+    return out;
+  }finally{if(isFile)URL.revokeObjectURL(url);}
 }
+// 舊版存下的大圖（PNG 或超過限制）在開啟時自動縮小，釋出儲存空間
+async function compactImages(){
+  if(projection)return;
+  const smaller=new Map();   // 獎項以清單中的位置識別
+  for(const [i,p] of state.prizes.entries()){
+    if(!p.image||(p.image.length<=IMAGE_LIMIT*1.25&&!p.image.startsWith("data:image/png")))continue;
+    try{const img=await shrinkImage(p.image);if(img.length<p.image.length)smaller.set(i,{from:p.image,to:img});}catch{}
+  }
+  if(!smaller.size)return;
+  let count=0;
+  const saved=await change(s=>{count=0;for(const [i,x] of smaller)if(s.prizes[i]?.image===x.from){s.prizes[i].image=x.to;count++;}},null,()=>{});
+  if(saved&&count)note("已自動縮小 "+count+" 張獎品圖片，釋出瀏覽器儲存空間。");
+}
+
 let prizeImageDraft="";
 function showPrizeImage(){const img=$("prizeImagePreview");img.hidden=!prizeImageDraft;if(prizeImageDraft)img.src=prizeImageDraft;else img.removeAttribute("src");$("removePrizeImage").hidden=!prizeImageDraft;}
 async function choosePrizeImage(file){
   if(!file)return;
-  try{prizeImageDraft=await shrinkImage(file,560);showPrizeImage();draftSave("prize");
-    if(prizeImageDraft.length>400000)note("圖片較大，建議使用較小的圖片。");}
+  try{prizeImageDraft=await shrinkImage(file);showPrizeImage();draftSave("prize");}
   catch(err){note("無法載入圖片："+err.message);}
   $("prizeImageFile").value="";
 }
@@ -2337,5 +2371,5 @@ if(!projection){
   setInterval(()=>{if(!document.hidden)checkUpdate(false);},120000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false);});
 }
-try{setup();}catch(e){$("draw").disabled=true;note("無法載入活動："+e.message);}
+try{setup();setTimeout(compactImages,800);}catch(e){$("draw").disabled=true;note("無法載入活動："+e.message);}
 </script></body></html>
