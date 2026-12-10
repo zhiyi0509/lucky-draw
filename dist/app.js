@@ -5,7 +5,8 @@ const BASE_KEY="blia.assembly.2026.lottery.v1";
 // 不需密碼，從雲端讀取舞台用的資料（不含參加名單與後台預設號碼），資料另存，不影響主控台。
 const STAGE_PAGE=!!window.BLIA_STAGE_PAGE;
 const VIEWER=STAGE_PAGE&&!(()=>{try{const d=JSON.parse(localStorage.getItem(BASE_KEY));return d?.online?.url&&d.online.token;}catch{return false;}})()
-  &&!(()=>{try{return localStorage.getItem(BASE_KEY+".connect");}catch{return null;}})();
+  &&!(()=>{try{return localStorage.getItem(BASE_KEY+".connect");}catch{return null;}})()
+  &&!/[#&]cloud=/.test(location.hash)&&!new URLSearchParams(location.search).has("stage");
 const KEY=VIEWER?BASE_KEY+".public":BASE_KEY;
 const APP_VERSION="版本 2026-12-15・後幾碼顯示";
 // 產生 Lottery.html 時會換成這一版的識別碼，網站版用來判斷網站上是否已有新版本
@@ -21,6 +22,9 @@ function presetCloud(){
   try{const v=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]).replace(/-/g,"+").replace(/_/g,"/")))));return v.url?v:null;}catch{return null;}
 }
 const projection=new URLSearchParams(location.search).has("stage");
+// 網站版的 Lottery.html 是後台（活動設定、中獎紀錄、兌獎核對），抽獎舞台在 stage.html；
+// 電腦上的單一檔案版仍包含全部分頁。
+const BACKEND=!STAGE_PAGE&&!projection&&/^https?:$/.test(location.protocol);
 const format=n=>String(n);
 // 舞台、投影、開獎紀錄只顯示後幾碼（依「活動設定 → 號碼顯示方式」）；兌獎與匯出仍使用完整會議編號。
 let digitsCache={key:"",k:0};
@@ -40,7 +44,7 @@ function sendStage(){
   if(!projector||projector.closed)return;
   const p=state.prizes[state.selected],last=state.history.at(-1);
   const snapshot={rev:state.rev,brand:state.brand,selected:p?0:-1,batch:Number($("batch").value),display:state.display,pool:state.pool.length?[1]:[],
-    prizes:p?[{name:p.name,sponsor:p.sponsor,image:p.image,qty:Lottery.remaining(state,state.selected)}]:[],history:[],roundCount:state.history.length,shape:state.pool[0]??"",balls:drumLabels(),shownDigits:displayDigits()};
+    prizes:p?[{name:p.name,sponsor:p.sponsor,image:p.image,qty:Lottery.remaining(state,state.selected)}]:[],history:[],roundCount:state.history.length,shape:state.pool[0]??"",balls:drumLabels(),shownDigits:displayDigits(),locked:VIEWER};
   if(state.display==="result" && last)snapshot.history=[{id:-1,name:last.name,sponsor:last.sponsor,image:state.prizes[last.id]?.image,round:last.round,time:last.time,numbers:last.numbers}];
   projector.postMessage({type:"blia-stage-view",snapshot},location.protocol==="file:"?"*":location.origin);
 }
@@ -95,6 +99,7 @@ async function change(fn,success,onError=note){
 function show(v){
   if(projection)return;
   if(STAGE_PAGE&&v!=="stage")v="stage";
+  if(BACKEND&&v==="stage")v="settings";
   view=v;for(const id of ["stage","settings","history","claim"])$(id).hidden=id!==v;
   document.querySelectorAll("[data-view]").forEach(b=>{const active=b.dataset.view===v;b.classList.toggle("active",active);b.setAttribute("aria-current",active?"page":"false");});
   if(v==="settings"){editId=state.selected;loadSettings(true);}
@@ -731,6 +736,12 @@ function downloadCloudFile(){
   download(new TextEncoder().encode(html),"Lottery_雲端連結.html","text/html");
   note("已下載「Lottery_雲端連結.html」。用這個檔案在任何電腦開啟，都會自動載入雲端資料。");
 }
+// 舞台授權連結：活動前在舞台電腦開一次，這台電腦就能開獎（現場不會跳出密碼視窗）
+async function copyStageLink(){
+  const link=new URL("stage.html",location.href).href.split("#")[0].split("?")[0]+"#cloud="+cloudLinkCode();
+  try{await navigator.clipboard.writeText(link);note("已複製舞台授權連結。活動前在舞台電腦開啟一次，這台電腦就能開獎。");}
+  catch{prompt("請複製這個舞台授權連結：",link);}
+}
 async function copyCloudLink(){
   const link=location.origin+location.pathname+"#cloud="+cloudLinkCode();
   try{await navigator.clipboard.writeText(link);note("已複製設定連結。在其他設備開啟這個連結，就會自動載入雲端資料。");}
@@ -739,7 +750,7 @@ async function copyCloudLink(){
 function renderCloudShare(){
   const on=!!(state.online.url&&state.online.token);
   $("cloudShare").hidden=!on;
-  $("cloudFile").hidden=!PRISTINE;$("cloudLink").hidden=!/^https?:$/.test(location.protocol);
+  $("cloudFile").hidden=!PRISTINE;$("cloudLink").hidden=!/^https?:$/.test(location.protocol);$("stageLink").hidden=!BACKEND;
   // 網站版：顯示網站是否已記住試算表（cloud.json）
   const site=$("siteCloud"),web=/^https?:$/.test(location.protocol);
   site.hidden=!web;
@@ -818,14 +829,16 @@ async function viewerPoll(){
 }
 function renderViewer(){
   const box=$("viewerBar");if(!box)return;
-  box.hidden=!VIEWER;if(!VIEWER)return;
-  box.textContent=viewer.error?"⚠ "+viewer.error:viewer.time?"觀看模式・自動同步雲端開獎結果（"+clockOf(viewer.time)+"）":"觀看模式・正在載入雲端資料…";
-  box.classList.toggle("bad",!!viewer.error);
+  box.hidden=!STAGE_PAGE||projection;if(box.hidden)return;
+  if(!VIEWER){box.className="viewer-bar ok";box.textContent="✓ 這台設備可以開獎（已連結雲端）";return;}
+  box.className="viewer-bar"+(viewer.error?" bad":"");
+  const login=el("button","text-button","工作人員登入");login.type="button";login.onclick=viewerUnlock;
+  box.replaceChildren(el("span","",viewer.error?"⚠ "+viewer.error:viewer.time?"觀看模式・自動同步雲端開獎結果（"+clockOf(viewer.time)+"）":"觀看模式・正在載入雲端資料…"),login);
 }
-// 觀看模式按開獎：開獎會寫入正式紀錄，第一次需要上傳密碼；確認後這台設備改為正式操作模式
+// 工作人員登入（觀看模式）：確認上傳密碼後，這台設備改為可以開獎
 async function viewerUnlock(){
   const url=await siteCloud();if(!url){note("網站尚未設定試算表（cloud.json），無法開獎。");return;}
-  const ok=await askCloudPassword(url,{title:"開獎需要上傳密碼",ok:"確認",text:"在這個網址開獎會寫入正式的開獎紀錄，第一次需要輸入上傳密碼。這台設備之後會記住，不必再輸入。",verifyOnly:true,cancel:"取消"});
+  const ok=await askCloudPassword(url,{title:"工作人員登入",ok:"登入",text:"請在活動開始前登入。登入後這台設備就能開獎，之後會記住，現場開獎不會再出現任何視窗。",verifyOnly:true,cancel:"取消"});
   if(!ok)return;
   try{localStorage.setItem(BASE_KEY+".connect",JSON.stringify(ok));}catch{}
   location.reload();
@@ -1281,20 +1294,21 @@ async function importPrizeList(){
 function setup(){
   state=read();
   if(STAGE_PAGE&&!projection)document.body.classList.add("stage-page");
+  if(BACKEND){document.body.classList.add("backend");show("settings");}
   if(projection){document.body.classList.add("projecting");$("fullscreen").hidden=false;document.title="千喜萬福｜現場投影";}
   document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>show(b.dataset.view));
   $("project").onclick=()=>{const url=new URL(location.href);url.searchParams.set("stage","1");projector=window.open(url,"blia_2026_stage");if(!projector)note("請允許此頁面開啟投影視窗。");};
   window.addEventListener("message",event=>{
     if(event.origin!==location.origin)return;
     if(projection && window.opener && event.source===window.opener && event.data?.type==="blia-stage-view"){
-      state=event.data.snapshot;renderStage();
+      state=event.data.snapshot;document.body.classList.toggle("viewer",!!state.locked);renderStage();
     }else if(!projection && projector && event.source===projector){
       if(event.data?.type==="blia-stage-ready")sendStage();
       if(event.data?.type==="blia-stage-draw"){
         const {rev,count,request}=event.data;
         let message="";
         if(VIEWER){   // 觀看模式不能從投影開獎：請在舞台頁輸入密碼
-          message="請先在抽獎舞台頁按開獎並輸入上傳密碼。";viewerUnlock();
+          message="這台設備是觀看模式，無法開獎。";
           if(!projector.closed)projector.postMessage({type:"blia-stage-ack",message,request},targetOrigin);
           return;
         }
@@ -1316,7 +1330,7 @@ function setup(){
   $("editPrize").onclick=()=>show("settings");$("music").onclick=()=>toggleMusic().catch(()=>note("無法播放音樂，請檢查瀏覽器音訊權限。"));
   $("batch").oninput=()=>{sendStage();if(state.display==="ready" && state.pool.length && state.selected>=0 && Lottery.remaining(state,state.selected)>0)$("stageStatus").textContent="準備開獎　·　本輪 "+$("batch").value+" 位";};
   $("draw").onclick=()=>{
-    if(VIEWER){viewerUnlock();return;}
+    if(VIEWER)return;   // 觀看模式沒有開獎按鈕
     if(projection && window.opener){
       if(window.opener.closed){note("請回主控台重新開啟投影。");return;}
       if(stageSending)return;
@@ -1384,7 +1398,7 @@ function setup(){
   $("quickClaim").onchange=()=>{try{localStorage.setItem(QUICK_KEY,$("quickClaim").checked?"1":"0");}catch{}$("claimInput").focus();};
   $("station").value=stationName();
   $("station").onchange=()=>{try{localStorage.setItem(STATION_KEY,$("station").value.trim());}catch{}};
-  $("cloudFile").onclick=downloadCloudFile;$("cloudLink").onclick=copyCloudLink;
+  $("cloudFile").onclick=downloadCloudFile;$("cloudLink").onclick=copyCloudLink;$("stageLink").onclick=copyStageLink;
   $("siteCloudLoad").onclick=()=>offerSiteCloud(true);siteCloud();
   $("claimInput").oninput=()=>{if(!$("claimInput").value.trim())claimView();};
   $("exportBranch").onclick=()=>download(Backup.writeXlsx([{name:"依分會中獎名單",rows:Backup.branchRows(state),widths:[12,14,12,10,28,12,7,9]}]),"分會中獎名單_"+stamp()+".xlsx",XLSX_TYPE);
@@ -1437,8 +1451,9 @@ function setup(){
   };
   window.addEventListener("storage",e=>{if((e.key===KEY||e.key===null) && !(projection && window.opener)){try{state=read();render();}catch(err){note(err.message);}}});
   window.addEventListener("pageshow",()=>{try{state=read();render();if(projection&&window.opener)window.opener.postMessage({type:"blia-stage-ready"},location.protocol==="file:"?"*":location.origin);}catch(err){note(err.message);}});
+  renderViewer();
   if(VIEWER){
-    document.body.classList.add("viewer");renderViewer();viewerPoll();
+    document.body.classList.add("viewer");viewerPoll();
     setInterval(viewerPoll,4000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)viewerPoll();});
   }
   if(!projection&&!VIEWER){loadAutoBackup();
