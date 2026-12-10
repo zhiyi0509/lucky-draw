@@ -329,3 +329,5 @@ body.side-stage.projecting .prize-main,body.side-stage.projecting .prize-sponsor
 .viewer-bar.ok{background:#e7f4ea;color:#1f6b3a}
 .viewer-bar .text-button{padding:2px 6px;font-size:13px;opacity:.8}
 .viewer-bar[hidden]{display:none}
+.stage-gate.on{border-color:#9fd0ad;background:#eef8f0}
+.stage-gate #stageGateText{margin:6px 0 10px}
