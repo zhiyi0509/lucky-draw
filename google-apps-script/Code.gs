@@ -48,7 +48,7 @@ function doPost(e) {
   // 抽獎舞台專用網址（觀看模式）不需密碼，只回傳舞台需要的資料
   if (data.action === "stage") return reply(stageReply(data));
   if (TOKEN === "請改成自己的上傳密碼") return reply({ ok: false, error: "請先在 Apps Script 修改上傳密碼" });
-  if (data.action === "stageAdmin") return reply(data.token === TOKEN ? stageAdmin(String(data.op || "")) : { ok: false, error: "上傳密碼不正確" });
+  if (data.action === "stageAdmin") return reply(data.token === TOKEN ? stageAdmin(String(data.op || ""), data.device) : { ok: false, error: "上傳密碼不正確" });
   if (data.token !== TOKEN && !stageKeyValid(data.token)) return reply({ ok: false, error: "上傳密碼不正確" });
   if (data.action === "load") return reply(loadState(Number(data.since || 0), data.token !== TOKEN));
   if (data.action === "claims") return reply({ ok: true, claims: claimMap(), version: VERSION });
@@ -125,18 +125,28 @@ function stageStatus() {
   return { ok: true, open: props.getProperty("STAGE_OPEN") === "1", taken: !!props.getProperty("STAGE_KEY"),
     device: props.getProperty("STAGE_DEVICE") || "", at: Number(props.getProperty("STAGE_AT") || 0), version: VERSION };
 }
-function stageAdmin(op) {
+// take：舞台授權連結或舞台頁的「工作人員登入」，直接把開獎權交給這台（取代目前的開獎電腦）
+function stageAdmin(op, device) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
+  let key = "";
   try {
     const props = PropertiesService.getScriptProperties();
-    if (op === "open" || op === "reset" || op === "close") ["STAGE_KEY", "STAGE_DEVICE", "STAGE_AT"].forEach(k => props.deleteProperty(k));
-    if (op === "open") props.setProperty("STAGE_OPEN", "1");
+    if (op === "open" || op === "reset" || op === "close" || op === "take") ["STAGE_KEY", "STAGE_DEVICE", "STAGE_AT"].forEach(k => props.deleteProperty(k));
+    if (op === "open" || op === "take") props.setProperty("STAGE_OPEN", "1");
     if (op === "close") props.deleteProperty("STAGE_OPEN");
+    if (op === "take") {
+      key = "STAGE-" + Utilities.getUuid();
+      props.setProperty("STAGE_KEY", key);
+      props.setProperty("STAGE_DEVICE", String(device || "未知設備").slice(0, 60));
+      props.setProperty("STAGE_AT", String(Date.now()));
+    }
   } finally {
     lock.releaseLock();
   }
-  return stageStatus();
+  const res = stageStatus();
+  if (key) res.key = key;
+  return res;
 }
 function stageReply(data) {
   const res = stageState(Number(data.since || 0));
