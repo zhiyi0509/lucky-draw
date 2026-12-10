@@ -14,5 +14,15 @@ function build(){
   const id=crypto.createHash("sha256").update(page).digest("hex").slice(0,12);
   return page.replace('const BUILD_ID="dev";',()=>'const BUILD_ID="'+id+'";');
 }
-if(require.main===module){fs.writeFileSync(path.join(__dirname,"Lottery.html"),build());console.log("已產生 Lottery.html");}
-module.exports={build};
+// 抽獎舞台專用網址：同一份程式，開啟時只顯示抽獎舞台，未輸入密碼的設備為觀看模式
+function buildStage(){
+  const page=build().replace("<head>",()=>"<head><script>window.BLIA_STAGE_PAGE=1</script>");
+  const id=crypto.createHash("sha256").update(page).digest("hex").slice(0,12);
+  return page.replace(/const BUILD_ID="[0-9a-f]+";/,()=>'const BUILD_ID="'+id+'";');
+}
+if(require.main===module){
+  fs.writeFileSync(path.join(__dirname,"Lottery.html"),build());
+  fs.writeFileSync(path.join(__dirname,"stage.html"),buildStage());
+  console.log("已產生 Lottery.html、stage.html");
+}
+module.exports={build,buildStage};

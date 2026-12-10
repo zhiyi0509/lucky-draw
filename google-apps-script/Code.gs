@@ -13,7 +13,7 @@ const STATE_CHUNK = 40000;       // 每格最多 5 萬字，分段存放
 const CLAIM_SHEET = "領獎紀錄";   // 多台兌獎電腦共用，每次領取或取消新增一列
 const LOG_SHEET = "開獎紀錄";     // 每輪開獎結果，方便直接查看
 const VIEW_SHEETS = ["獎項設定", "參加名單"];   // 摸彩系統的設定，方便在試算表直接查看（修改請在摸彩系統）
-const VERSION = 5;
+const VERSION = 6;
 
 // 查詢頁。網址加上 ?staff=1 為兌獎人員版：輸入上傳密碼後可直接登記領取（不能取消）。
 function doGet(e) {
@@ -45,6 +45,8 @@ function bucket(code) {
 function doPost(e) {
   let data;
   try { data = JSON.parse(e.postData.contents); } catch (err) { return reply({ ok: false, error: "資料格式錯誤" }); }
+  // 抽獎舞台專用網址（觀看模式）不需密碼，只回傳舞台需要的資料
+  if (data.action === "stage") return reply(stageState(Number(data.since || 0)));
   if (TOKEN === "請改成自己的上傳密碼") return reply({ ok: false, error: "請先在 Apps Script 修改上傳密碼" });
   if (data.token !== TOKEN) return reply({ ok: false, error: "上傳密碼不正確" });
   if (data.action === "load") return reply(loadState(Number(data.since || 0)));
@@ -103,6 +105,24 @@ function loadState(since) {
   if (since && since >= savedAt) return { ok: true, savedAt, claims, version: VERSION };
   const text = sheet.getRange(1, 1, sheet.getLastRow(), 1).getValues().map(r => String(r[0]).slice(1)).join("");
   return { ok: true, savedAt, state: text, claims, version: VERSION };
+}
+
+// 抽獎舞台觀看模式：去掉參加名單、上傳密碼、後台預設號碼、領獎紀錄等不公開的資料
+function stageState(since) {
+  const savedAt = Number(PropertiesService.getScriptProperties().getProperty("STATE_SAVED_AT") || 0);
+  if (!savedAt) return { ok: true, savedAt: 0, version: VERSION };
+  if (since && since >= savedAt) return { ok: true, savedAt, version: VERSION };
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(STATE_SHEET);
+  if (!sheet || !sheet.getLastRow()) return { ok: true, savedAt: 0, version: VERSION };
+  let s;
+  try { s = JSON.parse(sheet.getRange(1, 1, sheet.getLastRow(), 1).getValues().map(r => String(r[0]).slice(1)).join("")); }
+  catch (err) { return { ok: false, error: "雲端資料無法讀取" }; }
+  s.roster = [];
+  s.online = { url: "", token: "", info: "" };
+  s.claims = {};
+  s.claimFrom = {};
+  (s.prizes || []).forEach(p => { p.queue = []; });
+  return { ok: true, savedAt, state: JSON.stringify(s), version: VERSION };
 }
 
 // ---- 多台兌獎電腦：領獎紀錄 ----

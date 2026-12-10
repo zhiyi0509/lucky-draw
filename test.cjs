@@ -173,6 +173,7 @@ test("Excel 備份可完整還原，並含中獎、分會與名單工作表",asy
 test("Lottery.html 與 dist/ 內容一致（修改後請執行 node build.cjs）",()=>{
  const fs=require("node:fs");
  assert.equal(fs.readFileSync(__dirname+"/Lottery.html","utf8").replace(/\r\n/g,"\n"),require("./build.cjs").build());
+ assert.equal(fs.readFileSync(__dirname+"/stage.html","utf8").replace(/\r\n/g,"\n"),require("./build.cjs").buildStage());
 });
 test("會議編號：多種開頭、位數不固定、只打數字也能找到",()=>{
  const s=L.initial();L.setPool(s,"TW00001-TW00030, tw00099, MY1-MY30, 7777");

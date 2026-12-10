@@ -313,3 +313,9 @@ body.side-stage.projecting .prize-main,body.side-stage.projecting .prize-sponsor
 .cloud-dialog .cloud-dialog-msg{color:#b3261e;min-height:1.4em;margin:8px 0 6px;font-weight:600}
 .cloud-dialog .prize-tools{display:flex;gap:10px;justify-content:flex-end}
 #siteCloudLoad{margin:4px 0 10px}
+/* 抽獎舞台專用網址（stage.html）：只有舞台，沒有後台分頁 */
+.stage-page .mast nav{visibility:hidden}
+.stage-page #editPrize{display:none}
+.viewer .control.absent{display:none}
+.viewer-bar{margin:0 0 14px;padding:8px 14px;border-radius:8px;background:#f3ece0;color:#6b4b2a;font-size:14px;font-weight:600}
+.viewer-bar.bad{background:#fde8e6;color:#a42a1e}
