@@ -13,7 +13,7 @@ const STATE_CHUNK = 40000;       // 每格最多 5 萬字，分段存放
 const CLAIM_SHEET = "領獎紀錄";   // 多台兌獎電腦共用，每次領取或取消新增一列
 const LOG_SHEET = "開獎紀錄";     // 每輪開獎結果，方便直接查看
 const VIEW_SHEETS = ["獎項設定", "參加名單"];   // 摸彩系統的設定，方便在試算表直接查看（修改請在摸彩系統）
-const VERSION = 5;
+const VERSION = 7;
 
 // 查詢頁。網址加上 ?staff=1 為兌獎人員版：輸入上傳密碼後可直接登記領取（不能取消）。
 function doGet(e) {
@@ -45,9 +45,12 @@ function bucket(code) {
 function doPost(e) {
   let data;
   try { data = JSON.parse(e.postData.contents); } catch (err) { return reply({ ok: false, error: "資料格式錯誤" }); }
+  // 抽獎舞台專用網址（觀看模式）不需密碼，只回傳舞台需要的資料
+  if (data.action === "stage") return reply(stageReply(data));
   if (TOKEN === "請改成自己的上傳密碼") return reply({ ok: false, error: "請先在 Apps Script 修改上傳密碼" });
-  if (data.token !== TOKEN) return reply({ ok: false, error: "上傳密碼不正確" });
-  if (data.action === "load") return reply(loadState(Number(data.since || 0)));
+  if (data.action === "stageAdmin") return reply(data.token === TOKEN ? stageAdmin(String(data.op || "")) : { ok: false, error: "上傳密碼不正確" });
+  if (data.token !== TOKEN && !stageKeyValid(data.token)) return reply({ ok: false, error: "上傳密碼不正確" });
+  if (data.action === "load") return reply(loadState(Number(data.since || 0), data.token !== TOKEN));
   if (data.action === "claims") return reply({ ok: true, claims: claimMap(), version: VERSION });
   if (data.action === "claim") return reply(recordClaim(data));
   const winners = (data.winners || []).map(w => [normalize(w[0]), String(w[1] || "")]).filter(w => w[0]);
@@ -95,14 +98,85 @@ function saveState(text, savedAt) {
 }
 
 // since：設備上已有的版本；雲端沒有更新時不回傳整份資料，節省流量。
-function loadState(since) {
+// hideToken：舞台開獎電腦（臨時開獎碼）讀取時，不回傳上傳密碼
+function loadState(since, hideToken) {
   const savedAt = Number(PropertiesService.getScriptProperties().getProperty("STATE_SAVED_AT") || 0);
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(STATE_SHEET);
   const claims = claimMap();
   if (!savedAt || !sheet || !sheet.getLastRow()) return { ok: true, savedAt: 0, claims, version: VERSION };
   if (since && since >= savedAt) return { ok: true, savedAt, claims, version: VERSION };
-  const text = sheet.getRange(1, 1, sheet.getLastRow(), 1).getValues().map(r => String(r[0]).slice(1)).join("");
+  let text = sheet.getRange(1, 1, sheet.getLastRow(), 1).getValues().map(r => String(r[0]).slice(1)).join("");
+  if (hideToken) {
+    try { const s = JSON.parse(text); if (s.online) s.online.token = ""; text = JSON.stringify(s); }
+    catch (err) { return { ok: false, error: "雲端資料無法讀取" }; }
+  }
   return { ok: true, savedAt, state: text, claims, version: VERSION };
+}
+
+// ---- 舞台開獎權：後台按「開放舞台開獎」後，第一台開啟抽獎舞台網址的設備自動取得開獎權（免密碼） ----
+// 取得的是一組臨時開獎碼（不是上傳密碼）；後台「更換開獎電腦」或「關閉舞台開獎」後立即失效。
+function stageKeyValid(key) {
+  if (!key || String(key).indexOf("STAGE-") !== 0) return false;
+  const props = PropertiesService.getScriptProperties();
+  return props.getProperty("STAGE_OPEN") === "1" && props.getProperty("STAGE_KEY") === String(key);
+}
+function stageStatus() {
+  const props = PropertiesService.getScriptProperties();
+  return { ok: true, open: props.getProperty("STAGE_OPEN") === "1", taken: !!props.getProperty("STAGE_KEY"),
+    device: props.getProperty("STAGE_DEVICE") || "", at: Number(props.getProperty("STAGE_AT") || 0), version: VERSION };
+}
+function stageAdmin(op) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    if (op === "open" || op === "reset" || op === "close") ["STAGE_KEY", "STAGE_DEVICE", "STAGE_AT"].forEach(k => props.deleteProperty(k));
+    if (op === "open") props.setProperty("STAGE_OPEN", "1");
+    if (op === "close") props.deleteProperty("STAGE_OPEN");
+  } finally {
+    lock.releaseLock();
+  }
+  return stageStatus();
+}
+function stageReply(data) {
+  const res = stageState(Number(data.since || 0));
+  if (data.key) res.keyValid = stageKeyValid(data.key);
+  // 剛開啟舞台網址的設備：開放中且還沒有開獎電腦時，取得開獎權
+  if (data.claim && res.ok) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      const props = PropertiesService.getScriptProperties();
+      if (props.getProperty("STAGE_OPEN") === "1" && !props.getProperty("STAGE_KEY")) {
+        const key = "STAGE-" + Utilities.getUuid();
+        props.setProperty("STAGE_KEY", key);
+        props.setProperty("STAGE_DEVICE", String(data.device || "未知設備").slice(0, 60));
+        props.setProperty("STAGE_AT", String(Date.now()));
+        res.claimKey = key;
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  return res;
+}
+
+// 抽獎舞台觀看模式：去掉參加名單、上傳密碼、後台預設號碼、領獎紀錄等不公開的資料
+function stageState(since) {
+  const savedAt = Number(PropertiesService.getScriptProperties().getProperty("STATE_SAVED_AT") || 0);
+  if (!savedAt) return { ok: true, savedAt: 0, version: VERSION };
+  if (since && since >= savedAt) return { ok: true, savedAt, version: VERSION };
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(STATE_SHEET);
+  if (!sheet || !sheet.getLastRow()) return { ok: true, savedAt: 0, version: VERSION };
+  let s;
+  try { s = JSON.parse(sheet.getRange(1, 1, sheet.getLastRow(), 1).getValues().map(r => String(r[0]).slice(1)).join("")); }
+  catch (err) { return { ok: false, error: "雲端資料無法讀取" }; }
+  s.roster = [];
+  s.online = { url: "", token: "", info: "" };
+  s.claims = {};
+  s.claimFrom = {};
+  (s.prizes || []).forEach(p => { p.queue = []; });
+  return { ok: true, savedAt, state: JSON.stringify(s), version: VERSION };
 }
 
 // ---- 多台兌獎電腦：領獎紀錄 ----

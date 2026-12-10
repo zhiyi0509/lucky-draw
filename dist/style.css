@@ -313,3 +313,21 @@ body.side-stage.projecting .prize-main,body.side-stage.projecting .prize-sponsor
 .cloud-dialog .cloud-dialog-msg{color:#b3261e;min-height:1.4em;margin:8px 0 6px;font-weight:600}
 .cloud-dialog .prize-tools{display:flex;gap:10px;justify-content:flex-end}
 #siteCloudLoad{margin:4px 0 10px}
+/* 抽獎舞台專用網址（stage.html）：只有舞台，沒有後台分頁 */
+.stage-page .mast nav{visibility:hidden}
+.stage-page #editPrize{display:none}
+.viewer .control.absent{display:none}
+.viewer-bar{margin:0 0 14px;padding:8px 14px;border-radius:8px;background:#f3ece0;color:#6b4b2a;font-size:14px;font-weight:600}
+.viewer-bar.bad{background:#fde8e6;color:#a42a1e}
+/* 後台（網站版 Lottery.html）：沒有抽獎舞台分頁，改為「開啟抽獎舞台」 */
+#openStage{display:none;text-decoration:none}
+.backend #openStage{display:inline-flex;align-items:center;gap:6px}
+.backend #project,.backend [data-view="stage"]{display:none}
+/* 觀看模式：沒有開獎按鈕與操作列，現場不會跳出任何視窗 */
+.viewer #draw,.viewer .control{display:none!important}
+.viewer-bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.viewer-bar.ok{background:#e7f4ea;color:#1f6b3a}
+.viewer-bar .text-button{padding:2px 6px;font-size:13px;opacity:.8}
+.viewer-bar[hidden]{display:none}
+.stage-gate.on{border-color:#9fd0ad;background:#eef8f0}
+.stage-gate #stageGateText{margin:6px 0 10px}
