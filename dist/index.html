@@ -69,7 +69,7 @@
 <p id="historyCount" role="status"></p><div id="rows"></div></div><details class="clear"><summary>彩排後清除紀錄</summary><p>清除所有中獎紀錄、領獎登記與預設號碼，保留獎項、參加號碼及名單。請先下載留存。</p><button class="outline" id="reset">清除彩排紀錄與預設號碼</button></details></section>
 <section id="claim" hidden><div class="heading"><div><div class="kicker"><i></i> 兌獎區</div><h1>兌獎核對</h1></div><div class="claim-head-tools"><label class="station">本櫃台名稱<input id="station" maxlength="12" placeholder="例如 兌獎 1"></label><button class="outline" id="exportBranch">下載分會中獎名單</button></div></div>
 <div class="paper claim-box"><form id="claimForm"><label for="claimInput">會議編號</label><div class="history-search"><input id="claimInput" autocomplete="off" autocapitalize="characters" placeholder="輸入或掃描會議編號，例如 TW00027"><button class="solid">查詢</button></div>
-<label class="quick"><input type="checkbox" id="quickClaim" checked> 快速兌獎：輸入或掃描後按 Enter，有效中獎且未領取就直接登記領取</label></form>
+<label class="quick"><input type="checkbox" id="quickClaim"> 快速兌獎（不建議）：輸入或掃描後按 Enter 就直接登記領取，不先核對</label></form>
 <div id="claimResult" aria-live="polite"></div><p id="claimStats" role="status"></p><p class="health-line" id="claimSync"></p></div></section>
 </main>
 <dialog id="importDialog" aria-labelledby="importTitle"><form method="dialog"><h2 id="importTitle">匯入獎項清單</h2><p id="importSummary"></p><ol id="importPreview"></ol>

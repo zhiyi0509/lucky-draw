@@ -471,7 +471,7 @@ async function voidTicket(ticket){
   return change(s=>{result=Lottery.voidAndRedraw(s,ticket,replacement);},()=>"已作廢 "+format(ticket)+"，補抽結果："+result.numbers.map(format).join("、"));
 }
 // ---- 兌獎：快速兌獎、多台兌獎電腦同步 ----
-const STATION_KEY=KEY+".station",PENDING_KEY=KEY+".pendingClaims",QUICK_KEY=KEY+".quick";
+const STATION_KEY=KEY+".station",PENDING_KEY=KEY+".pendingClaims",QUICK_KEY=KEY+".quickClaim";   // 預設先查詢、核對後再按「確認領取」；勾選才會直接登記
 let lastClaim={ticket:"",time:0},claimTimer=0,claimPolled=0;
 function stationName(){try{return localStorage.getItem(STATION_KEY)||"";}catch{return "";}}
 function pendingClaims(){try{return JSON.parse(localStorage.getItem(PENDING_KEY))||[];}catch{return [];}}
@@ -553,7 +553,7 @@ function beep(ok){
     }
   }catch{}
 }
-function quickMode(){try{return localStorage.getItem(QUICK_KEY)!=="0";}catch{return true;}}
+function quickMode(){try{return localStorage.getItem(QUICK_KEY)==="1";}catch{return false;}}
 // 快速兌獎：輸入或掃描條碼後按 Enter，有效且未領取就直接登記
 async function quickClaim(){
   const input=$("claimInput").value;if(!input.trim())return;
@@ -1472,7 +1472,8 @@ function setup(){
   $("cloudFile").onclick=downloadCloudFile;$("cloudLink").onclick=copyCloudLink;$("stageLink").onclick=copyStageLink;
   $("stageOpen").onclick=()=>stageGate("open");$("stageReset").onclick=()=>stageGate("reset");$("stageClose").onclick=()=>stageGate("close");
   $("siteCloudLoad").onclick=()=>offerSiteCloud(true);siteCloud();
-  $("claimInput").oninput=()=>{if(!$("claimInput").value.trim())claimView();};
+  // 改了號碼就清掉上一筆的結果，避免按到別的號碼的「確認領取」
+  $("claimInput").oninput=()=>{if(!$("claimInput").value.trim())claimView();else $("claimResult").replaceChildren();};
   $("exportBranch").onclick=()=>download(Backup.writeXlsx([{name:"依分會中獎名單",rows:Backup.branchRows(state),widths:[12,14,12,10,28,12,7,9]}]),"分會中獎名單_"+stamp()+".xlsx",XLSX_TYPE);
   $("importRoster").onclick=async ()=>{
     const file=await pickFile($("rosterFile"));if(!file)return;
