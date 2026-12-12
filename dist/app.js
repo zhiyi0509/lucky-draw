@@ -471,7 +471,7 @@ async function voidTicket(ticket){
   return change(s=>{result=Lottery.voidAndRedraw(s,ticket,replacement);},()=>"已作廢 "+format(ticket)+"，補抽結果："+result.numbers.map(format).join("、"));
 }
 // ---- 兌獎：快速兌獎、多台兌獎電腦同步 ----
-const STATION_KEY=KEY+".station",PENDING_KEY=KEY+".pendingClaims",QUICK_KEY=KEY+".quick";
+const STATION_KEY=KEY+".station",PENDING_KEY=KEY+".pendingClaims",QUICK_KEY=KEY+".quickClaim";   // 預設先查詢、核對後再按「確認領取」；勾選才會直接登記
 let lastClaim={ticket:"",time:0},claimTimer=0,claimPolled=0;
 function stationName(){try{return localStorage.getItem(STATION_KEY)||"";}catch{return "";}}
 function pendingClaims(){try{return JSON.parse(localStorage.getItem(PENDING_KEY))||[];}catch{return [];}}
@@ -553,7 +553,7 @@ function beep(ok){
     }
   }catch{}
 }
-function quickMode(){try{return localStorage.getItem(QUICK_KEY)!=="0";}catch{return true;}}
+function quickMode(){try{return localStorage.getItem(QUICK_KEY)==="1";}catch{return false;}}
 // 快速兌獎：輸入或掃描條碼後按 Enter，有效且未領取就直接登記
 async function quickClaim(){
   const input=$("claimInput").value;if(!input.trim())return;
@@ -813,8 +813,8 @@ async function offerSiteCloud(force=false){
   if(skipped===url&&!force)return false;
   return askCloudPassword(url);
 }
-// 觀看模式：每 4 秒向雲端取一次舞台資料（有變動才下載），主控台開獎後這裡自動跟著揭曉
-const viewer={savedAt:0,time:0,error:"",busy:false,claimed:false};
+// 觀看模式：每 5～7 秒向雲端取一次舞台資料（有變動才下載），主控台開獎後這裡自動跟著揭曉
+const viewer={savedAt:0,time:0,error:"",busy:false,claimed:false,fails:0};
 async function viewerPoll(){
   if(!VIEWER||viewer.busy||document.hidden)return;
   const url=await siteCloud();
@@ -835,8 +835,8 @@ async function viewerPoll(){
       const data=withDefaults(cloudParse(res.state));data.online={url:"",token:"",info:""};
       await change(s=>{const rev=s.rev;for(const k of Object.keys(s))delete s[k];Object.assign(s,data,{rev});},null,()=>{});
     }
-    viewer.savedAt=res.savedAt||viewer.savedAt;viewer.time=Date.now();viewer.error="";
-  }catch(e){viewer.error=e.message==="Failed to fetch"?"網路連線失敗，稍後自動重試。":e.message;}
+    viewer.savedAt=res.savedAt||viewer.savedAt;viewer.time=Date.now();viewer.error="";viewer.fails=0;
+  }catch(e){viewer.fails++;viewer.error=e.message==="Failed to fetch"?"網路連線失敗，稍後自動重試。":e.message;}
   finally{viewer.busy=false;renderViewer();}
 }
 function renderViewer(){
@@ -1472,7 +1472,8 @@ function setup(){
   $("cloudFile").onclick=downloadCloudFile;$("cloudLink").onclick=copyCloudLink;$("stageLink").onclick=copyStageLink;
   $("stageOpen").onclick=()=>stageGate("open");$("stageReset").onclick=()=>stageGate("reset");$("stageClose").onclick=()=>stageGate("close");
   $("siteCloudLoad").onclick=()=>offerSiteCloud(true);siteCloud();
-  $("claimInput").oninput=()=>{if(!$("claimInput").value.trim())claimView();};
+  // 改了號碼就清掉上一筆的結果，避免按到別的號碼的「確認領取」
+  $("claimInput").oninput=()=>{if(!$("claimInput").value.trim())claimView();else $("claimResult").replaceChildren();};
   $("exportBranch").onclick=()=>download(Backup.writeXlsx([{name:"依分會中獎名單",rows:Backup.branchRows(state),widths:[12,14,12,10,28,12,7,9]}]),"分會中獎名單_"+stamp()+".xlsx",XLSX_TYPE);
   $("importRoster").onclick=async ()=>{
     const file=await pickFile($("rosterFile"));if(!file)return;
@@ -1526,7 +1527,9 @@ function setup(){
   renderViewer();
   if(VIEWER){
     document.body.classList.add("viewer");viewerPoll();
-    setInterval(viewerPoll,4000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)viewerPoll();});
+    // 每 5～7 秒同步一次（錯開各設備的時間）；雲端忙碌或斷線時逐步放慢到 30 秒，減輕 Apps Script 負擔
+    const next=()=>setTimeout(()=>viewerPoll().finally(next),viewer.error?Math.min(30000,5000*2**Math.min(viewer.fails,3)):5000+Math.random()*2000);next();
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)viewerPoll();});
   }
   if(!projection&&!VIEWER){loadAutoBackup();
     connectPreset().then(async done=>{

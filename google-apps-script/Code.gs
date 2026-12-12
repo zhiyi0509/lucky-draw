@@ -51,7 +51,7 @@ function doPost(e) {
   if (data.action === "stageAdmin") return reply(data.token === TOKEN ? stageAdmin(String(data.op || ""), data.device) : { ok: false, error: "上傳密碼不正確" });
   if (data.token !== TOKEN && !stageKeyValid(data.token)) return reply({ ok: false, error: "上傳密碼不正確" });
   if (data.action === "load") return reply(loadState(Number(data.since || 0), data.token !== TOKEN));
-  if (data.action === "claims") return reply({ ok: true, claims: claimMap(), version: VERSION });
+  if (data.action === "claims") return reply({ ok: true, claims: claimMapCached(), version: VERSION });
   if (data.action === "claim") return reply(recordClaim(data));
   const winners = (data.winners || []).map(w => [normalize(w[0]), String(w[1] || "")]).filter(w => w[0]);
   const codes = [...new Set((data.codes || []).map(normalize).filter(Boolean).concat(winners.map(w => w[0])))];
@@ -201,6 +201,22 @@ function claimMap() {
   });
   return map;
 }
+// 查詢頁用的領獎紀錄：放在快取，不必每次查詢都讀整張「領獎紀錄」工作表（人多時比較快）。
+// 每次登記或取消都會更新快取；快取放不下（約 3000 筆以上）時改讀工作表。
+const CLAIM_CACHE = "claims";
+function claimMapCached() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get(CLAIM_CACHE);
+  if (hit) { try { return JSON.parse(hit); } catch (err) {} }
+  const map = claimMap();
+  saveClaimCache(map);
+  return map;
+}
+function saveClaimCache(map) {
+  const cache = CacheService.getScriptCache();
+  try { cache.put(CLAIM_CACHE, JSON.stringify(map), 600); }
+  catch (err) { try { cache.remove(CLAIM_CACHE); } catch (e) {} }
+}
 function recordClaim(data) {
   const code = normalize(data.code), station = String(data.station || "").slice(0, 30), undo = !!data.undo;
   if (!code) return { ok: false, error: "缺少會議編號" };
@@ -217,6 +233,7 @@ function recordClaim(data) {
     const now = new Date();
     sheet.appendRow([now, code, undo ? "取消" : "領取", station]);
     map[code] = undo ? null : [now.getTime(), station];
+    saveClaimCache(map);
     return { ok: true, claims: map, version: VERSION };
   } finally {
     lock.releaseLock();
@@ -328,7 +345,7 @@ function lookup(input, key) {
     result.staff = true;
   }
   // 中獎時一併回傳是否已領取，會員查詢頁據此顯示「完成領獎」或「已領取」
-  if (prize) result.claimed = claimMap()[found] || null;
+  if (prize) result.claimed = claimMapCached()[found] || null;
   return result;
 }
 
