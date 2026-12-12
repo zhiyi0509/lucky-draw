@@ -813,8 +813,8 @@ async function offerSiteCloud(force=false){
   if(skipped===url&&!force)return false;
   return askCloudPassword(url);
 }
-// 觀看模式：每 4 秒向雲端取一次舞台資料（有變動才下載），主控台開獎後這裡自動跟著揭曉
-const viewer={savedAt:0,time:0,error:"",busy:false,claimed:false};
+// 觀看模式：每 5～7 秒向雲端取一次舞台資料（有變動才下載），主控台開獎後這裡自動跟著揭曉
+const viewer={savedAt:0,time:0,error:"",busy:false,claimed:false,fails:0};
 async function viewerPoll(){
   if(!VIEWER||viewer.busy||document.hidden)return;
   const url=await siteCloud();
@@ -835,8 +835,8 @@ async function viewerPoll(){
       const data=withDefaults(cloudParse(res.state));data.online={url:"",token:"",info:""};
       await change(s=>{const rev=s.rev;for(const k of Object.keys(s))delete s[k];Object.assign(s,data,{rev});},null,()=>{});
     }
-    viewer.savedAt=res.savedAt||viewer.savedAt;viewer.time=Date.now();viewer.error="";
-  }catch(e){viewer.error=e.message==="Failed to fetch"?"網路連線失敗，稍後自動重試。":e.message;}
+    viewer.savedAt=res.savedAt||viewer.savedAt;viewer.time=Date.now();viewer.error="";viewer.fails=0;
+  }catch(e){viewer.fails++;viewer.error=e.message==="Failed to fetch"?"網路連線失敗，稍後自動重試。":e.message;}
   finally{viewer.busy=false;renderViewer();}
 }
 function renderViewer(){
@@ -1527,7 +1527,9 @@ function setup(){
   renderViewer();
   if(VIEWER){
     document.body.classList.add("viewer");viewerPoll();
-    setInterval(viewerPoll,4000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)viewerPoll();});
+    // 每 5～7 秒同步一次（錯開各設備的時間）；雲端忙碌或斷線時逐步放慢到 30 秒，減輕 Apps Script 負擔
+    const next=()=>setTimeout(()=>viewerPoll().finally(next),viewer.error?Math.min(30000,5000*2**Math.min(viewer.fails,3)):5000+Math.random()*2000);next();
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)viewerPoll();});
   }
   if(!projection&&!VIEWER){loadAutoBackup();
     connectPreset().then(async done=>{
