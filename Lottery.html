@@ -1040,7 +1040,7 @@ const VIEWER=STAGE_PAGE&&!(()=>{try{const d=JSON.parse(localStorage.getItem(STAG
 const KEY=VIEWER?BASE_KEY+".public":STAGE_PAGE?STAGE_STORE:BASE_KEY;
 const APP_VERSION="版本 2026-12-15・後幾碼顯示";
 // 產生 Lottery.html 時會換成這一版的識別碼，網站版用來判斷網站上是否已有新版本
-const BUILD_ID="5a0e708d0c9b";
+const BUILD_ID="c112beb3c6ca";
 // 單一檔案版（Lottery.html）在任何修改前先留一份原始內容，用來產生「已連結雲端」的專用檔。
 const PRISTINE=[...document.scripts].some(x=>x.src)?"":"<!doctype html>\n"+document.documentElement.outerHTML;
 // 其他設備免設定：專用檔內的 BLIA_CLOUD，或設定連結網址中的 #cloud=…
@@ -1079,10 +1079,40 @@ function sendStage(){
   projector.postMessage({type:"blia-stage-view",snapshot},location.protocol==="file:"?"*":location.origin);
 }
 const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+// ---- 瀏覽器儲存 ----
+// 同一個網站（後台、抽獎舞台）共用約 5 MB 的儲存空間。圖片（Logo、獎品圖片）另外存一份、各頁共用，
+// 活動資料裡只記「img:編號」，避免後台與舞台各存一份圖片而把空間用完。
+// 觀看模式的資料隨時可從雲端重新載入，只放在這個分頁（sessionStorage），不佔共用空間。
+const STORE=(()=>{try{return VIEWER?sessionStorage:localStorage;}catch{return localStorage;}})();
+const IMG_PREFIX=BASE_KEY+".img.",IMG_REF="img:";
+function imageKey(data){let h=5381;for(let i=0;i<data.length;i++)h=(h*33^data.charCodeAt(i))>>>0;return h.toString(36)+data.length.toString(36);}
+function packState(obj){
+  if(STORE!==localStorage)return JSON.stringify(obj);
+  return JSON.stringify(obj,(k,v)=>{
+    if(typeof v!=="string"||v.length<2000||!v.startsWith("data:image/"))return v;
+    const id=imageKey(v);
+    if(localStorage.getItem(IMG_PREFIX+id)!==v){localStorage.setItem(IMG_PREFIX+id,v);packState.wrote=true;}
+    return IMG_REF+id;
+  });
+}
+function unpackState(raw){
+  return JSON.parse(raw,(k,v)=>typeof v==="string"&&v.startsWith(IMG_REF)&&v.length<40?localStorage.getItem(IMG_PREFIX+v.slice(IMG_REF.length))??"":v);
+}
+// 清掉沒有任何資料在用的圖片，以及舊版觀看模式留下的整份資料
+function cleanStorage(){
+  try{
+    for(const k of [BASE_KEY+".public",BASE_KEY+".public.cloud",BASE_KEY+".public.draft"])localStorage.removeItem(k);
+    const used=new Set();
+    for(const k of [BASE_KEY,STAGE_STORE,BASE_KEY+".draft",STAGE_STORE+".draft"]){
+      const raw=localStorage.getItem(k)||"";for(const m of raw.matchAll(/"img:([0-9a-z]+)"/g))used.add(m[1]);}
+    for(const k of Object.keys(localStorage))if(k.startsWith(IMG_PREFIX)&&!used.has(k.slice(IMG_PREFIX.length)))localStorage.removeItem(k);
+  }catch{}
+}
+function storageUsed(){let n=0;try{for(const k of Object.keys(localStorage))n+=k.length+(localStorage.getItem(k)||"").length;}catch{}return n;}
 function read(){
-  const raw=localStorage.getItem(KEY);
+  const raw=STORE.getItem(KEY);
   if(!raw)return Lottery.initial();
-  const data=JSON.parse(raw);
+  const data=unpackState(raw);
   if(data.version!==1||!Array.isArray(data.history)||!Array.isArray(data.prizes))throw Error("活動資料無法讀取，請保留此瀏覽器資料。");
   return withDefaults(data);
 }
@@ -1105,13 +1135,17 @@ function checkStorage(){
 function note(message){const box=$("notice");box.textContent=message;box.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>box.hidden=true,5500);}
 function busy(s){return s.display==="result" && Date.now()-(s.history.at(-1)?.time??0)<2300;}
 // 存入瀏覽器。空間不足時，先清掉還沒按「儲存」的設定草稿再試一次，確保開獎與領獎紀錄能存進去。
-function store(text){
+// 空間不足時，先清掉用不到的圖片、舊的觀看模式資料與還沒按「儲存」的設定草稿再試一次，確保開獎與領獎紀錄能存進去。
+function store(obj){
   const full=e=>e&&(e.name==="QuotaExceededError"||e.code===22||/quota/i.test(e.message));
-  try{localStorage.setItem(KEY,text);return;}catch(e){if(!full(e))throw e;}
-  try{localStorage.removeItem(DRAFT_KEY);localStorage.removeItem(KEY+".check");localStorage.setItem(KEY,text);return;}
+  const put=()=>STORE.setItem(KEY,packState(obj));
+  try{packState.wrote=false;put();if(packState.wrote)cleanStorage();return;}catch(e){if(!full(e))throw e;}
+  try{cleanStorage();STORE.removeItem(DRAFT_KEY);STORE.removeItem(KEY+".check");put();cleanStorage();return;}
   catch(e){if(!full(e))throw e;}
-  const mb=(text.length*2/1048576).toFixed(1);
-  throw Error("瀏覽器儲存空間已滿（活動資料約 "+mb+" MB），這次變更沒有存進來。請到「活動設定」移除部分獎品圖片或 Logo 後再試一次。");
+  const mb=n=>(n*2/1048576).toFixed(1);
+  const stage=!STAGE_PAGE&&localStorage.getItem(STAGE_STORE);
+  throw Error("瀏覽器儲存空間已滿（這個網站已用約 "+mb(storageUsed())+" MB，上限約 10 MB），這次變更沒有存進來。"+
+    (stage?"這台電腦也保存了抽獎舞台開獎電腦的資料（約 "+mb(stage.length)+" MB）；如果這台不是舞台電腦，可在後台按「更換開獎電腦」或「關閉舞台開獎」釋出空間。":"請到「活動設定」移除部分獎品圖片或 Logo 後再試一次。"));
 }
 async function change(fn,success,onError=note){
   if(pending){onError('操作進行中，請稍候。');return false;}
@@ -1121,7 +1155,7 @@ async function change(fn,success,onError=note){
     await navigator.locks.request(KEY,()=>{
       const fresh=read();
       if(busy(fresh))throw Error("本輪正在揭曉，請稍候。");
-      fn(fresh);fresh.rev++;store(JSON.stringify(fresh));state=fresh;
+      fn(fresh);fresh.rev++;store(fresh);state=fresh;
     });
     render();afterSave();if(success)note(typeof success==="function"?success():success);return true;
   }catch(e){onError(e.message);return false;}finally{pending=false;}
@@ -2391,6 +2425,7 @@ async function importPrizeList(){
 }
 function setup(){
   state=read();
+  if(!projection){cleanStorage();if(STORE===localStorage&&localStorage.getItem(KEY)&&!/"img:/.test(localStorage.getItem(KEY))&&/"data:image\//.test(localStorage.getItem(KEY)))try{store(state);}catch{}}   // 舊版資料：圖片改為共用存放
   if(STAGE_PAGE&&!projection)document.body.classList.add("stage-page");
   if(BACKEND){document.body.classList.add("backend");show("settings");}
   if(projection){document.body.classList.add("projecting");$("fullscreen").hidden=false;document.title="千喜萬福｜現場投影";}
