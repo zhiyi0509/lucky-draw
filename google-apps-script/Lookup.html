@@ -41,6 +41,8 @@
   .bad{font-size:28px;font-weight:800;color:#b3261e}
   .claim{margin-top:14px;background:#2e8b57;letter-spacing:.1em}
   .claim:disabled{opacity:.6}
+  .who{font-size:26px;font-weight:800;color:#3b2a20;margin:2px 0 6px}
+  .who span{display:block;font-size:18px;font-weight:600;color:#7a5b3a}
   #result.wait{display:block;background:#f3ece0;border:3px solid #e2d3b8;color:#6b4b2a;font-size:18px;font-weight:600}
   .again{margin-top:10px;background:none;color:#7a5b3a;border:1px solid #c9b79c;font-size:16px;letter-spacing:0}
 </style>
@@ -83,7 +85,8 @@
       o.connect(g).connect(a.destination);o.start(t+i*.12);o.stop(t+i*.12+.12);});}catch(e){}}
   function render(r){
     if(r.error){show("err",esc(r.error));if(STAFF)beep(false);return;}
-    const head='<div>會議編號</div><div class="num">'+esc(r.number)+'</div>';
+    const who=r.name||r.branch?'<div class="who">'+esc(r.name||"")+(r.branch?'<span>'+esc(r.branch)+'</span>':'')+'</div>':'';
+    const head='<div>會議編號</div><div class="num">'+esc(r.number)+'</div>'+who;
     if(!r.prize){show("none",head+'<div>目前尚未中獎</div><div class="hint">'+(STAFF?'此號碼沒有中獎紀錄，不可領獎':'抽獎持續進行中，請稍後再查詢')+'</div>');if(STAFF)beep(false);return;}
     if(!r.staff){
       const info=r.info?'<div class="info"><b>兌獎資訊</b>'+esc(r.info)+'</div>':'';

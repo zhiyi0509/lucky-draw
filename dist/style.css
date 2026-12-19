@@ -331,3 +331,8 @@ body.side-stage.projecting .prize-main,body.side-stage.projecting .prize-sponsor
 .viewer-bar[hidden]{display:none}
 .stage-gate.on{border-color:#9fd0ad;background:#eef8f0}
 .stage-gate #stageGateText{margin:6px 0 10px}
+/* 獎品名稱、贊助者在後台按了換行，抽獎舞台與投影照樣換行 */
+#onPrize .prize-name,#onPrize .sponsor-name{white-space:pre-line}
+textarea.multiline{resize:vertical;min-height:2.6em;font:inherit;line-height:1.4}
+.paper label.check-line{display:flex;gap:8px;align-items:flex-start;font-weight:500;font-size:14px;line-height:1.5}
+.paper label.check-line input{width:auto;margin:3px 0 0;accent-color:var(--wine)}

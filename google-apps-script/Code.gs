@@ -13,7 +13,7 @@ const STATE_CHUNK = 40000;       // 每格最多 5 萬字，分段存放
 const CLAIM_SHEET = "領獎紀錄";   // 多台兌獎電腦共用，每次領取或取消新增一列
 const LOG_SHEET = "開獎紀錄";     // 每輪開獎結果，方便直接查看
 const VIEW_SHEETS = ["獎項設定", "參加名單"];   // 摸彩系統的設定，方便在試算表直接查看（修改請在摸彩系統）
-const VERSION = 7;
+const VERSION = 8;
 
 // 查詢頁。網址加上 ?staff=1 為兌獎人員版：輸入上傳密碼後可直接登記領取（不能取消）。
 function doGet(e) {
@@ -53,7 +53,8 @@ function doPost(e) {
   if (data.action === "load") return reply(loadState(Number(data.since || 0), data.token !== TOKEN));
   if (data.action === "claims") return reply({ ok: true, claims: claimMapCached(), version: VERSION });
   if (data.action === "claim") return reply(recordClaim(data));
-  const winners = (data.winners || []).map(w => [normalize(w[0]), String(w[1] || "")]).filter(w => w[0]);
+  // [會議編號, 獎品, 姓名, 分會]：查詢頁中獎時顯示姓名與分會
+  const winners = (data.winners || []).map(w => [normalize(w[0]), String(w[1] || ""), String(w[2] || "").slice(0, 40), String(w[3] || "").slice(0, 40)]).filter(w => w[0]);
   const codes = [...new Set((data.codes || []).map(normalize).filter(Boolean).concat(winners.map(w => w[0])))];
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -67,7 +68,7 @@ function doPost(e) {
       savedAt = Math.max(Date.now(), current + 1);
       saveState(data.state, savedAt);
     }
-    writeSheet(SHEET_NAME, [["會議編號", "獎品"]].concat(winners));
+    writeSheet(SHEET_NAME, [["會議編號", "獎品", "姓名", "分會"]].concat(winners));
     writeSheet(CODES_SHEET, [["會議編號"]].concat(codes.map(c => [c])));
     // 獎項設定、參加名單：內容有變動時，摸彩系統才會送來
     if (data.tables) VIEW_SHEETS.forEach(name => {
@@ -77,6 +78,7 @@ function doPost(e) {
     if (Array.isArray(data.log)) writeSheet(LOG_SHEET, [["輪次", "時間", "獎項", "贊助者", "會議編號", "狀態"]].concat(data.log.map(row => [0, 1, 2, 3, 4, 5].map(i => String(row[i] == null ? "" : row[i])))));
     props.setProperty("TITLE", String(data.title || "").slice(0, 120));
     props.setProperty("INFO", String(data.info || "").slice(0, 600));
+    props.setProperty("NAME_FULL", data.fullName ? "1" : "");
     props.setProperty("SAMPLE", codes[0] || "TW00001");
     props.setProperty("UPDATED", String(Date.now()));
     fillCache(codes, winners);
@@ -264,7 +266,7 @@ function reply(obj) {
 function fillCache(codes, winners) {
   const parts = Array.from({ length: CACHE_PARTS }, () => ({}));
   codes.forEach(code => { parts[bucket(code)][code] = ""; });
-  winners.forEach(([code, prize]) => { parts[bucket(code)][code] = prize; });
+  winners.forEach(([code, prize, name, branch]) => { parts[bucket(code)][code] = name || branch ? [prize, name || "", branch || ""] : prize; });
   const values = { ready: "1" };
   parts.forEach((p, i) => { values["part" + i] = JSON.stringify(p); });
   CacheService.getScriptCache().putAll(values, 21600);
@@ -280,7 +282,7 @@ function loadPart(code) {
   const key = "part" + bucket(code);
   let part = cache.get("ready") && cache.get(key);
   if (!part) {
-    fillCache(rowsOf(CODES_SHEET, 1).map(r => normalize(r[0])), rowsOf(SHEET_NAME, 2).map(r => [normalize(r[0]), r[1]]));
+    fillCache(rowsOf(CODES_SHEET, 1).map(r => normalize(r[0])), rowsOf(SHEET_NAME, 4).map(r => [normalize(r[0]), r[1], r[2], r[3]]));
     part = cache.get(key) || "{}";
   }
   return JSON.parse(part);
@@ -291,7 +293,7 @@ function loadAll() {
   const keys = Array.from({ length: CACHE_PARTS }, (_, i) => "part" + i);
   let got = cache.get("ready") ? cache.getAll(keys) : {};
   if (Object.keys(got).length < CACHE_PARTS) {
-    fillCache(rowsOf(CODES_SHEET, 1).map(r => normalize(r[0])), rowsOf(SHEET_NAME, 2).map(r => [normalize(r[0]), r[1]]));
+    fillCache(rowsOf(CODES_SHEET, 1).map(r => normalize(r[0])), rowsOf(SHEET_NAME, 4).map(r => [normalize(r[0]), r[1], r[2], r[3]]));
     got = cache.getAll(keys);
   }
   return keys.reduce((all, k) => Object.assign(all, JSON.parse(got[k] || "{}")), {});
@@ -337,16 +339,28 @@ function lookup(input, key) {
     found = m.code;
   }
   if (!found) return { error: "查無此號碼「" + code + "」。請確認摸彩券上的號碼，例如 " + sample };
-  const prize = part[found];
+  const value = part[found], prize = Array.isArray(value) ? value[0] : value;
   const result = { number: found, prize, info: prize ? props.getProperty("INFO") || "" : "" };
   // 兌獎人員版：先確認密碼
   if (key) {
     if (!staffKey(key)) return { error: "兌獎密碼不正確，請重新輸入。", badKey: true };
     result.staff = true;
   }
+  // 中獎人的姓名與分會：兌獎人員版顯示完整姓名；會員查詢頁依後台設定，預設遮住中間的字（王○明）
+  if (prize && Array.isArray(value)) {
+    result.name = result.staff || props.getProperty("NAME_FULL") === "1" ? value[1] : maskName(value[1]);
+    result.branch = value[2];
+  }
   // 中獎時一併回傳是否已領取，會員查詢頁據此顯示「完成領獎」或「已領取」
   if (prize) result.claimed = claimMapCached()[found] || null;
   return result;
+}
+
+function maskName(name) {
+  const c = Array.from(String(name || ""));
+  if (c.length <= 1) return c.join("");
+  if (c.length === 2) return c[0] + "○";
+  return c[0] + "○".repeat(c.length - 2) + c[c.length - 1];
 }
 
 function staffKey(key) {

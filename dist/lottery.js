@@ -147,7 +147,10 @@ const Lottery = (() => {
   }
   function configure(s,id,draft) {
     const p=s.prizes[id], awarded=p.qty-remaining(s,id);
-    requireValue(draft.name.trim() && draft.sponsor.trim(),"請填寫獎品及贊助者名稱。");
+    // 名稱可以換行（抽獎舞台照樣換行）：去掉每行前後空白與空行
+    const clean=t=>String(t||"").replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(Boolean).join("\n");
+    draft={...draft,name:clean(draft.name),sponsor:clean(draft.sponsor)};
+    requireValue(draft.name && draft.sponsor,"請填寫獎品及贊助者名稱。");
     requireValue(Number.isSafeInteger(draft.qty)&&draft.qty>=awarded&&draft.qty>=0&&draft.qty<=100000,"請確認總名額，不能少於已抽出的名額。");
     const queue=draft.mode==="preset"?canonical(s,parseNumbers(draft.queueText)):[];
     requireValue(queue.length<=draft.qty-awarded,"預設號碼數量超過剩餘獎項名額。");
