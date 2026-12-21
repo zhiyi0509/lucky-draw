@@ -336,3 +336,14 @@ body.side-stage.projecting .prize-main,body.side-stage.projecting .prize-sponsor
 textarea.multiline{resize:vertical;min-height:2.6em;font:inherit;line-height:1.4}
 .paper label.check-line{display:flex;gap:8px;align-items:flex-start;font-weight:500;font-size:14px;line-height:1.5}
 .paper label.check-line input{width:auto;margin:3px 0 0;accent-color:var(--wine)}
+/* 開放設定：會員中獎查詢、工作人員兌獎、抽獎舞台開獎 */
+.stage-gate .gate-note{font-size:13px;color:#7a6a5a}
+.gate-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:10px;padding:12px 14px;border:1px solid #e6d8bd;border-radius:10px;background:#fff}
+.gate-row>div{flex:1;min-width:0}
+.gate-row b{font-size:16px}
+.gate-row p{margin:4px 0 0!important;font-size:14px}
+.gate-row>button{flex:none;margin-top:2px}
+.gate-row .prize-tools{margin-top:8px}
+.gate-row.on{border-color:#9fd0ad;background:#eef8f0}
+.gate-row.off{border-color:#e8b9b4;background:#fdf1ef}
+.stage-gate.on{border-color:#d9b36a;background:#fffaf0}
