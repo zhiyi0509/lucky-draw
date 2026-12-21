@@ -13,7 +13,7 @@ const STATE_CHUNK = 40000;       // 每格最多 5 萬字，分段存放
 const CLAIM_SHEET = "領獎紀錄";   // 多台兌獎電腦共用，每次領取或取消新增一列
 const LOG_SHEET = "開獎紀錄";     // 每輪開獎結果，方便直接查看
 const VIEW_SHEETS = ["獎項設定", "參加名單"];   // 摸彩系統的設定，方便在試算表直接查看（修改請在摸彩系統）
-const VERSION = 8;
+const VERSION = 9;
 
 // 查詢頁。網址加上 ?staff=1 為兌獎人員版：輸入上傳密碼後可直接登記領取（不能取消）。
 function doGet(e) {
@@ -24,6 +24,8 @@ function doGet(e) {
   const tabTitle = page.staff ? "工作人員兌獎查詢" : "中獎查詢";
   page.title = props.getProperty("TITLE") || "摸彩中獎查詢";
   page.sample = props.getProperty("SAMPLE") || "TW00001";
+  // 後台「開放設定」關閉時，查詢頁只顯示暫停訊息（後台與抽獎舞台照常運作）
+  page.closed = props.getProperty(page.staff ? "STAFF_OFF" : "LOOKUP_OFF") === "1" ? "1" : "";
   return page.evaluate()
     .setTitle(tabTitle)
     .addMetaTag("viewport", "width=device-width, initial-scale=1");
@@ -125,6 +127,7 @@ function stageKeyValid(key) {
 function stageStatus() {
   const props = PropertiesService.getScriptProperties();
   return { ok: true, open: props.getProperty("STAGE_OPEN") === "1", taken: !!props.getProperty("STAGE_KEY"),
+    lookupOpen: props.getProperty("LOOKUP_OFF") !== "1", staffOpen: props.getProperty("STAFF_OFF") !== "1",
     device: props.getProperty("STAGE_DEVICE") || "", at: Number(props.getProperty("STAGE_AT") || 0), version: VERSION };
 }
 // take：舞台授權連結或舞台頁的「工作人員登入」，直接把開獎權交給這台（取代目前的開獎電腦）
@@ -137,6 +140,11 @@ function stageAdmin(op, device) {
     if (op === "open" || op === "reset" || op === "close" || op === "take") ["STAGE_KEY", "STAGE_DEVICE", "STAGE_AT"].forEach(k => props.deleteProperty(k));
     if (op === "open" || op === "take") props.setProperty("STAGE_OPEN", "1");
     if (op === "close") props.deleteProperty("STAGE_OPEN");
+    // 開放設定：會員中獎查詢、工作人員兌獎
+    if (op === "lookupOff") props.setProperty("LOOKUP_OFF", "1");
+    if (op === "lookupOn") props.deleteProperty("LOOKUP_OFF");
+    if (op === "staffOff") props.setProperty("STAFF_OFF", "1");
+    if (op === "staffOn") props.deleteProperty("STAFF_OFF");
     if (op === "take") {
       key = "STAGE-" + Utilities.getUuid();
       props.setProperty("STAGE_KEY", key);
@@ -328,6 +336,8 @@ function lookup(input, key) {
   const code = normalize(input);
   const props = PropertiesService.getScriptProperties();
   const sample = props.getProperty("SAMPLE") || "TW00001";
+  if (!key && props.getProperty("LOOKUP_OFF") === "1") return { error: "中獎查詢尚未開放，請留意現場公告。", closed: true };
+  if (key && props.getProperty("STAFF_OFF") === "1") return { error: "工作人員兌獎目前暫停，請洽主控台。", closed: true };
   if (!code) return { error: "請輸入摸彩券上的會議編號，例如 " + sample };
   let part = loadPart(code), found = Object.prototype.hasOwnProperty.call(part, code) ? code : null;
   if (!found) {

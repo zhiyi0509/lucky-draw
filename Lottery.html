@@ -341,6 +341,17 @@ body.side-stage.projecting .prize-main,body.side-stage.projecting .prize-sponsor
 textarea.multiline{resize:vertical;min-height:2.6em;font:inherit;line-height:1.4}
 .paper label.check-line{display:flex;gap:8px;align-items:flex-start;font-weight:500;font-size:14px;line-height:1.5}
 .paper label.check-line input{width:auto;margin:3px 0 0;accent-color:var(--wine)}
+/* 開放設定：會員中獎查詢、工作人員兌獎、抽獎舞台開獎 */
+.stage-gate .gate-note{font-size:13px;color:#7a6a5a}
+.gate-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:10px;padding:12px 14px;border:1px solid #e6d8bd;border-radius:10px;background:#fff}
+.gate-row>div{flex:1;min-width:0}
+.gate-row b{font-size:16px}
+.gate-row p{margin:4px 0 0!important;font-size:14px}
+.gate-row>button{flex:none;margin-top:2px}
+.gate-row .prize-tools{margin-top:8px}
+.gate-row.on{border-color:#9fd0ad;background:#eef8f0}
+.gate-row.off{border-color:#e8b9b4;background:#fdf1ef}
+.stage-gate.on{border-color:#d9b36a;background:#fffaf0}
 </style>
 </head><body>
 <header class="mast"><div class="brand"><span class="seal" data-logo aria-hidden="true">❀</span><div><strong data-brand>國際佛光會中華總會</strong><small data-event>2026 會員大會</small></div></div>
@@ -400,7 +411,7 @@ textarea.multiline{resize:vertical;min-height:2.6em;font:inherit;line-height:1.4
 <label>兌獎資訊（中獎時顯示在查詢頁，例如地點、時間、應攜帶的證件）<textarea id="onlineInfo" rows="3" maxlength="600" placeholder="例如：請於 12:00–14:00 攜帶摸彩券至一樓大廳兌獎區領獎"></textarea></label><label class="check-line"><input type="checkbox" id="onlineFullName"> 會員中獎查詢頁顯示完整姓名（未勾選時遮住中間的字，例如「王○明」；工作人員兌獎頁一律顯示完整姓名）</label>
 <p class="health-line" id="onlineStatus"></p><p class="health-line" id="siteCloud" hidden></p><button type="button" class="outline" id="siteCloudLoad" hidden>輸入密碼載入雲端資料</button><div class="prize-tools" id="cloudTools" hidden><button type="button" class="outline" id="cloudLoad">載入雲端資料</button><button type="button" class="text-button" id="cloudOverwrite">以這台電腦的資料覆蓋雲端</button></div><div class="prize-tools"><button class="solid">儲存並立即同步</button><a class="text-button" id="onlineOpen" target="_blank" rel="noopener" hidden>開啟查詢頁</a><a class="text-button" id="staffOpen" target="_blank" rel="noopener" hidden>開啟兌獎人員版查詢頁</a></div>
 <div class="cloud-share" id="cloudShare" hidden><strong>其他設備免設定</strong><p>用下面的檔案或連結開啟，就會自動連結雲端並載入最新資料，不必再輸入網址與密碼。內含上傳密碼，只給工作人員使用。</p>
-<div class="prize-tools"><button type="button" class="outline" id="cloudFile">下載已連結雲端的 Lottery.html</button><button type="button" class="outline" id="cloudLink">複製設定連結</button><button type="button" class="outline" id="stageLink" hidden>複製舞台授權連結</button></div></div><div class="cloud-share stage-gate" id="stageGate" hidden><strong>舞台開獎權</strong><p id="stageGateText">正在讀取…</p><div class="prize-tools"><button type="button" class="solid" id="stageOpen">開放舞台開獎</button><button type="button" class="outline" id="stageReset" hidden>更換開獎電腦</button><button type="button" class="text-button" id="stageClose" hidden>關閉舞台開獎</button></div></div></form>
+<div class="prize-tools"><button type="button" class="outline" id="cloudFile">下載已連結雲端的 Lottery.html</button><button type="button" class="outline" id="cloudLink">複製設定連結</button><button type="button" class="outline" id="stageLink" hidden>複製舞台授權連結</button></div></div><div class="cloud-share stage-gate" id="stageGate" hidden><strong>開放設定</strong><p class="gate-note">隨時可以開關，立即生效。不必重新部署 Apps Script，網址也不會變；請勿封存部署或改權限，否則後台與抽獎舞台也會斷線。</p><div class="gate-row" id="lookupRow"><div><b>會員中獎查詢</b><p id="lookupText">正在讀取…</p></div><button type="button" class="outline" id="lookupToggle" hidden></button></div><div class="gate-row" id="staffRow"><div><b>工作人員兌獎</b><p id="staffText">正在讀取…</p></div><button type="button" class="outline" id="staffToggle" hidden></button></div><div class="gate-row" id="stageRow"><div><b>抽獎舞台開獎</b><p id="stageGateText">正在讀取…</p><div class="prize-tools"><button type="button" class="solid" id="stageOpen">開放舞台開獎</button><button type="button" class="outline" id="stageReset" hidden>更換開獎電腦</button><button type="button" class="text-button" id="stageClose" hidden>關閉舞台開獎</button></div></div></div></div></form>
 </div></section>
 <section id="history" hidden><div class="heading"><div><div class="kicker"><i></i> <span data-event>2026 會員大會</span></div><h1>中獎紀錄</h1></div><button class="outline" id="export">下載 CSV</button></div>
 <div class="paper"><label for="historySearch">搜尋中獎號碼</label><div class="history-search"><input id="historySearch" type="search" autocomplete="off" autocapitalize="characters" placeholder="輸入會議編號，例如 TW00027 或 27"><button class="outline" id="clearSearch" type="button">清除搜尋</button></div>
@@ -1048,7 +1059,7 @@ const VIEWER=STAGE_PAGE&&!(()=>{try{const d=JSON.parse(localStorage.getItem(STAG
 const KEY=VIEWER?BASE_KEY+".public":STAGE_PAGE?STAGE_STORE:BASE_KEY;
 const APP_VERSION="版本 2026-12-15・後幾碼顯示";
 // 產生 Lottery.html 時會換成這一版的識別碼，網站版用來判斷網站上是否已有新版本
-const BUILD_ID="9f6e3b43cb0b";
+const BUILD_ID="56900cd8197b";
 // 單一檔案版（Lottery.html）在任何修改前先留一份原始內容，用來產生「已連結雲端」的專用檔。
 const PRISTINE=[...document.scripts].some(x=>x.src)?"":"<!doctype html>\n"+document.documentElement.outerHTML;
 // 其他設備免設定：專用檔內的 BLIA_CLOUD，或設定連結網址中的 #cloud=…
@@ -1955,6 +1966,8 @@ const gate={status:null,busy:false,error:""};
 async function stageGate(op="status"){
   if(!BACKEND||!state.online.url||!state.online.token||isStageKey()||gate.busy)return;
   if(op==="close"&&!confirm("關閉舞台開獎？舞台電腦會改回觀看模式，不能再開獎。"))return;
+  if(op==="lookupOff"&&!confirm("暫停會員中獎查詢？會員打開查詢頁只會看到「中獎查詢尚未開放」，也不能按「完成領獎」。"))return;
+  if(op==="staffOff"&&!confirm("暫停工作人員兌獎？兌獎人員的手機將無法查詢與登記領獎（後台「兌獎核對」不受影響）。"))return;
   if(op==="reset"&&!confirm("更換開獎電腦？目前的開獎電腦會改回觀看模式，接著第一台開啟（或重新整理）抽獎舞台網址的電腦會取得開獎權。"))return;
   gate.busy=true;if(op!=="status")renderStageGate();
   try{
@@ -1964,15 +1977,30 @@ async function stageGate(op="status"){
     if(op==="open")note("已開放舞台開獎。請在舞台電腦開啟抽獎舞台網址（已開著的請重新整理）。");
     if(op==="reset")note("已收回開獎權。請在新的舞台電腦開啟抽獎舞台網址（已開著的請重新整理）。");
     if(op==="close")note("已關閉舞台開獎。");
+    const msg={lookupOn:"已開放會員中獎查詢。",lookupOff:"已暫停會員中獎查詢。",staffOn:"已開放工作人員兌獎。",staffOff:"已暫停工作人員兌獎。"}[op];
+    if(msg&&res.version<9)throw Error("請先把 Apps Script 更新到 VERSION 9，才能使用查詢開關。");
+    if(msg)note(msg);
   }catch(e){gate.error=e.message==="Failed to fetch"?"網路連線失敗":/未知|unknown/i.test(e.message)?"請先把 Apps Script 更新到 VERSION 7。":e.message;}
   finally{gate.busy=false;renderStageGate();}
 }
 function renderStageGate(){
   const box=$("stageGate");if(!box)return;
   box.hidden=!BACKEND||!state.online.url||!state.online.token||isStageKey();if(box.hidden)return;
+  if(!gate.status&&!gate.busy&&!gate.asked){gate.asked=true;setTimeout(()=>stageGate(),0);}   // 剛連結雲端：馬上讀取開關狀態
   const s=gate.status,text=$("stageGateText");
   const clock=t=>new Date(t).toLocaleTimeString("zh-TW",{hour12:false,hour:"2-digit",minute:"2-digit"});
-  box.classList.toggle("on",!!s?.open&&!!s?.taken);
+  $("stageRow").classList.toggle("on",!!s?.open&&!!s?.taken);
+  // 會員中獎查詢、工作人員兌獎（Apps Script VERSION 9）
+  for(const [row,flag,on,off,openText,closedText] of [
+    ["lookup","lookupOpen","lookupOn","lookupOff","● 開放中：會員可以查詢中獎與按「完成領獎」。","⏸ 暫停中：會員查詢頁只顯示「中獎查詢尚未開放」。"],
+    ["staff","staffOpen","staffOn","staffOff","● 開放中：兌獎人員可以用手機查詢與登記領獎。","⏸ 暫停中：兌獎人員的手機無法查詢與登記（後台「兌獎核對」不受影響）。"]]){
+    const btn=$(row+"Toggle"),known=s&&typeof s[flag]==="boolean";
+    $(row+"Row").classList.toggle("on",known&&s[flag]);$(row+"Row").classList.toggle("off",known&&!s[flag]);
+    $(row+"Text").textContent=!s?(gate.error?"⚠ "+gate.error:"正在讀取…"):!known?"請先把 Apps Script 更新到 VERSION 9，才能使用這個開關。":s[flag]?openText:closedText;
+    btn.hidden=!known;btn.disabled=gate.busy;btn.textContent=known&&s[flag]?(row==="lookup"?"暫停查詢":"暫停兌獎"):(row==="lookup"?"開放查詢":"開放兌獎");
+    btn.className=known&&s[flag]?"outline":"solid";
+    btn.onclick=()=>stageGate(known&&s[flag]?off:on);
+  }
   text.textContent=gate.error?"⚠ "+gate.error:!s?"正在讀取…":!s.open?"目前未開放。活動開始前按「開放舞台開獎」，再到舞台電腦開啟抽獎舞台網址，那台電腦就能直接開獎，不必輸入密碼；其他設備只能觀看。"
     :s.taken?"✓ 開獎電腦："+s.device+"（"+clock(s.at)+" 取得）。其他設備開啟抽獎舞台網址只能觀看。不是這台的話，請按「更換開獎電腦」。"
     :"已開放，等待舞台電腦開啟抽獎舞台網址（已開著的請重新整理）。第一台開啟的電腦會取得開獎權。";

@@ -920,6 +920,8 @@ const gate={status:null,busy:false,error:""};
 async function stageGate(op="status"){
   if(!BACKEND||!state.online.url||!state.online.token||isStageKey()||gate.busy)return;
   if(op==="close"&&!confirm("關閉舞台開獎？舞台電腦會改回觀看模式，不能再開獎。"))return;
+  if(op==="lookupOff"&&!confirm("暫停會員中獎查詢？會員打開查詢頁只會看到「中獎查詢尚未開放」，也不能按「完成領獎」。"))return;
+  if(op==="staffOff"&&!confirm("暫停工作人員兌獎？兌獎人員的手機將無法查詢與登記領獎（後台「兌獎核對」不受影響）。"))return;
   if(op==="reset"&&!confirm("更換開獎電腦？目前的開獎電腦會改回觀看模式，接著第一台開啟（或重新整理）抽獎舞台網址的電腦會取得開獎權。"))return;
   gate.busy=true;if(op!=="status")renderStageGate();
   try{
@@ -929,15 +931,30 @@ async function stageGate(op="status"){
     if(op==="open")note("已開放舞台開獎。請在舞台電腦開啟抽獎舞台網址（已開著的請重新整理）。");
     if(op==="reset")note("已收回開獎權。請在新的舞台電腦開啟抽獎舞台網址（已開著的請重新整理）。");
     if(op==="close")note("已關閉舞台開獎。");
+    const msg={lookupOn:"已開放會員中獎查詢。",lookupOff:"已暫停會員中獎查詢。",staffOn:"已開放工作人員兌獎。",staffOff:"已暫停工作人員兌獎。"}[op];
+    if(msg&&res.version<9)throw Error("請先把 Apps Script 更新到 VERSION 9，才能使用查詢開關。");
+    if(msg)note(msg);
   }catch(e){gate.error=e.message==="Failed to fetch"?"網路連線失敗":/未知|unknown/i.test(e.message)?"請先把 Apps Script 更新到 VERSION 7。":e.message;}
   finally{gate.busy=false;renderStageGate();}
 }
 function renderStageGate(){
   const box=$("stageGate");if(!box)return;
   box.hidden=!BACKEND||!state.online.url||!state.online.token||isStageKey();if(box.hidden)return;
+  if(!gate.status&&!gate.busy&&!gate.asked){gate.asked=true;setTimeout(()=>stageGate(),0);}   // 剛連結雲端：馬上讀取開關狀態
   const s=gate.status,text=$("stageGateText");
   const clock=t=>new Date(t).toLocaleTimeString("zh-TW",{hour12:false,hour:"2-digit",minute:"2-digit"});
-  box.classList.toggle("on",!!s?.open&&!!s?.taken);
+  $("stageRow").classList.toggle("on",!!s?.open&&!!s?.taken);
+  // 會員中獎查詢、工作人員兌獎（Apps Script VERSION 9）
+  for(const [row,flag,on,off,openText,closedText] of [
+    ["lookup","lookupOpen","lookupOn","lookupOff","● 開放中：會員可以查詢中獎與按「完成領獎」。","⏸ 暫停中：會員查詢頁只顯示「中獎查詢尚未開放」。"],
+    ["staff","staffOpen","staffOn","staffOff","● 開放中：兌獎人員可以用手機查詢與登記領獎。","⏸ 暫停中：兌獎人員的手機無法查詢與登記（後台「兌獎核對」不受影響）。"]]){
+    const btn=$(row+"Toggle"),known=s&&typeof s[flag]==="boolean";
+    $(row+"Row").classList.toggle("on",known&&s[flag]);$(row+"Row").classList.toggle("off",known&&!s[flag]);
+    $(row+"Text").textContent=!s?(gate.error?"⚠ "+gate.error:"正在讀取…"):!known?"請先把 Apps Script 更新到 VERSION 9，才能使用這個開關。":s[flag]?openText:closedText;
+    btn.hidden=!known;btn.disabled=gate.busy;btn.textContent=known&&s[flag]?(row==="lookup"?"暫停查詢":"暫停兌獎"):(row==="lookup"?"開放查詢":"開放兌獎");
+    btn.className=known&&s[flag]?"outline":"solid";
+    btn.onclick=()=>stageGate(known&&s[flag]?off:on);
+  }
   text.textContent=gate.error?"⚠ "+gate.error:!s?"正在讀取…":!s.open?"目前未開放。活動開始前按「開放舞台開獎」，再到舞台電腦開啟抽獎舞台網址，那台電腦就能直接開獎，不必輸入密碼；其他設備只能觀看。"
     :s.taken?"✓ 開獎電腦："+s.device+"（"+clock(s.at)+" 取得）。其他設備開啟抽獎舞台網址只能觀看。不是這台的話，請按「更換開獎電腦」。"
     :"已開放，等待舞台電腦開啟抽獎舞台網址（已開著的請重新整理）。第一台開啟的電腦會取得開獎權。";

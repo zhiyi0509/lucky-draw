@@ -41,6 +41,11 @@
   .bad{font-size:28px;font-weight:800;color:#b3261e}
   .claim{margin-top:14px;background:#2e8b57;letter-spacing:.1em}
   .claim:disabled{opacity:.6}
+  .closed{margin-top:10px;padding:28px 20px;border-radius:14px;background:#f3ece0;border:3px solid #e2d3b8;text-align:center}
+  .closed-icon{font-size:44px;color:#8b1c22}
+  .closed h2{margin:6px 0;font-size:26px;color:#8b1c22}
+  .closed p{font-size:18px;line-height:1.6;color:#6b4b2a}
+  form[hidden]{display:none}
   .who{font-size:26px;font-weight:800;color:#3b2a20;margin:2px 0 6px}
   .who span{display:block;font-size:18px;font-weight:600;color:#7a5b3a}
   #result.wait{display:block;background:#f3ece0;border:3px solid #e2d3b8;color:#6b4b2a;font-size:18px;font-weight:600}
@@ -50,14 +55,21 @@
 <body>
 <header><span class="logo" aria-hidden="true"></span><h1><?= staff ? "工作人員兌獎查詢" : "中獎查詢" ?></h1><p><?= title ?></p></header>
 <main>
-<? if (staff) { ?>
+<? if (closed) { ?>
+  <section class="closed" role="status"><div class="closed-icon" aria-hidden="true">⏸</div><h2><?= staff ? "工作人員兌獎目前暫停" : "中獎查詢尚未開放" ?></h2><p><?= staff ? "請洽主控台開放後，再重新整理這個頁面。" : "請留意現場公告，開放後重新整理這個頁面即可查詢。" ?></p><button type="button" onclick="location.reload()">重新整理</button></section>
+<? } ?>
+<? if (staff && !closed) { ?>
   <section class="staff" id="staffBox">
     <h2>兌獎人員模式</h2>
     <div class="row"><input id="key" type="password" placeholder="上傳密碼" autocomplete="off"><input id="station" maxlength="12" placeholder="櫃台名稱"></div>
     <p class="q">兌獎步驟：輸入號碼 → 查詢 → 核對摸彩券與獎品 → 按「確認領獎」</p>
   </section>
 <? } ?>
+<? if (closed) { ?>
+  <form id="f" hidden>
+<? } else { ?>
   <form id="f">
+<? } ?>
     <label for="n">請輸入摸彩券上的號碼</label>
     <input id="n" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="20" placeholder="例如 <?= sample ?>">
     <p class="tip">可輸入完整會議編號（例如 <?= sample ?>），或只輸入後面的數字</p>
@@ -75,7 +87,7 @@
   // 兌獎人員的密碼與櫃台名稱存在這支手機
   function load(k){try{return localStorage.getItem("blia.staff."+k);}catch(e){return null;}}
   function save(k,v){try{localStorage.setItem("blia.staff."+k,v);}catch(e){}}
-  if(STAFF){
+  if(STAFF&&$("key")){
     $("key").value=load("key")||"";$("station").value=load("station")||"";
     $("key").onchange=()=>save("key",$("key").value);$("station").onchange=()=>save("station",$("station").value.trim());
   }
