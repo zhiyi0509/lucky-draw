@@ -92,7 +92,7 @@ function cleanStorage(){
 function storageUsed(){let n=0;try{for(const k of Object.keys(localStorage))n+=k.length+(localStorage.getItem(k)||"").length;}catch{}return n;}
 function read(){
   const raw=STORE.getItem(KEY);
-  if(!raw)return Lottery.initial();
+  if(!raw)return Lottery.initial({blank:!!UNIT});   // 各單位第一次開啟時是全空白的資料
   const data=unpackState(raw);
   if(data.version!==1||!Array.isArray(data.history)||!Array.isArray(data.prizes))throw Error("活動資料無法讀取，請保留此瀏覽器資料。");
   return withDefaults(data);

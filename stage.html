@@ -448,7 +448,10 @@ const Lottery = (() => {
     ["朱唐妹","海能量水果清潔液＋環境清潔液禮盒",30,"份",""]
   ];
   const defaultBrand={title:"國際佛光會中華總會",event:"2026 會員大會",logo:"",palette:"blia"};
-  function initial() {
+  // 新單位（網址有 ?unit=）從全空白開始：沒有獎項、號碼池與名單，標題請到活動設定修改
+  const blankBrand={title:"摸彩活動",event:"請到活動設定修改活動名稱",logo:"",palette:"blia"};
+  function initial(opt={}) {
+    if(opt.blank)return {...initial(),brand:{...blankBrand},prizes:[]};
     return {brand:{...defaultBrand},version:1, rev:0, poolText:"", pool:[], selected:0, batch:1, history:[], display:"ready",
       roster:[], claims:{}, online:{url:"",token:""},
       prizes:catalog.map(([sponsor,name,qty,unit,note]) => ({sponsor,name,qty,unit,note,mode:"live",queue:[]}))};
@@ -1068,7 +1071,7 @@ const VIEWER=STAGE_PAGE&&!(()=>{try{const d=JSON.parse(localStorage.getItem(STAG
 const KEY=VIEWER?BASE_KEY+".public":STAGE_PAGE?STAGE_STORE:BASE_KEY;
 const APP_VERSION="版本 2026-12-22・多單位";
 // 產生 Lottery.html 時會換成這一版的識別碼，網站版用來判斷網站上是否已有新版本
-const BUILD_ID="624f3c2ef97b";
+const BUILD_ID="20a41330914d";
 // 單一檔案版（Lottery.html）在任何修改前先留一份原始內容，用來產生「已連結雲端」的專用檔。
 const PRISTINE=[...document.scripts].some(x=>x.src)?"":"<!doctype html>\n"+document.documentElement.outerHTML;
 // 其他設備免設定：專用檔內的 BLIA_CLOUD，或設定連結網址中的 #cloud=…
@@ -1141,7 +1144,7 @@ function cleanStorage(){
 function storageUsed(){let n=0;try{for(const k of Object.keys(localStorage))n+=k.length+(localStorage.getItem(k)||"").length;}catch{}return n;}
 function read(){
   const raw=STORE.getItem(KEY);
-  if(!raw)return Lottery.initial();
+  if(!raw)return Lottery.initial({blank:!!UNIT});   // 各單位第一次開啟時是全空白的資料
   const data=unpackState(raw);
   if(data.version!==1||!Array.isArray(data.history)||!Array.isArray(data.prizes))throw Error("活動資料無法讀取，請保留此瀏覽器資料。");
   return withDefaults(data);

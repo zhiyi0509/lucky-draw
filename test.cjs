@@ -8,6 +8,10 @@ function preset(s,id,text){const p=s.prizes[id];L.configure(s,id,{...p,mode:"pre
 test("15 筆贊助，已知名額 774，四筆待分配",()=>{
  const s=L.initial();assert.equal(s.prizes.length,15);assert.deepEqual(s.prizes.flatMap((p,i)=>p.qty===0?[i+1]:[]),[9,11,13,14]);assert.equal(s.prizes.reduce((n,p)=>n+p.qty,0),774);
 });
+test("新單位從全空白開始",()=>{
+ const s=L.initial({blank:true});assert.equal(s.prizes.length,0);assert.equal(s.pool.length,0);assert.equal(s.roster.length,0);assert.equal(s.history.length,0);assert.notEqual(s.brand.title,L.defaultBrand.title);
+ L.setPool(s,"1-10");assert.throws(()=>L.draw(s));
+});
 test("解析非連號、全形數字、前置零與重疊區間",()=>{
  assert.deepEqual(L.parseNumbers("０００１-003、8, 11"),["0001","0002","0003","8","11"]);
  for(const value of ["0","3-1","1-3,2","1.5","1-100001","TW1-MY3","TW01,tw1","T-W1"])assert.throws(()=>L.parseNumbers(value));
