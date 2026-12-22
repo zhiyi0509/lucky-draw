@@ -95,6 +95,7 @@ function read(){
   if(!raw)return Lottery.initial({blank:!!UNIT});   // 各單位第一次開啟時是全空白的資料
   const data=unpackState(raw);
   if(data.version!==1||!Array.isArray(data.history)||!Array.isArray(data.prizes))throw Error("活動資料無法讀取，請保留此瀏覽器資料。");
+  if(UNIT&&Lottery.untouchedDefault(data)){Lottery.blankOut(data);read.blanked=true;}   // 舊版帶入的總會預設資料，換成全空白
   return withDefaults(data);
 }
 function withDefaults(data){
@@ -722,8 +723,10 @@ const CLOUD_KEY=KEY+".cloud";
 function cloudMeta(){try{return {savedAt:0,dirty:false,...JSON.parse(localStorage.getItem(CLOUD_KEY))};}catch{return {savedAt:0,dirty:false};}}
 function setCloudMeta(patch){try{localStorage.setItem(CLOUD_KEY,JSON.stringify({...cloudMeta(),...patch}));}catch{}}
 async function cloudPost(url,body){
-  const res=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
-  const data=await res.json().catch(()=>{throw Error("Google 回應無法辨識，請確認網址與部署設定。");});
+  let res;
+  try{res=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});}
+  catch{throw Error(navigator.onLine===false?"這台電腦沒有連上網路。":"連不上這個 Apps Script 網址。請確認網址正確、部署作業沒有封存，且「誰可以存取」是「所有人」。");}
+  const data=await res.json().catch(()=>{throw Error("Google 沒有回傳摸彩資料。請確認網址正確、部署作業沒有封存，且「誰可以存取」是「所有人」。");});
   if(!data.ok&&!data.conflict&&!data.already)throw Error(data.error||"連線失敗");
   if(data.version)sync.version=data.version;
   return data;
@@ -737,13 +740,16 @@ function cloudParse(text){
 async function cloudApply(cloud,online,announce=true){
   const data=withDefaults(cloudParse(cloud.state));if(online)data.online={...data.online,...online};
   if(cloud.claims)Lottery.mergeClaims(data,cloud.claims);
+  // 新單位的雲端若還是舊版帶入、從沒動過的總會預設資料，換成全空白並回存雲端
+  const blanked=UNIT&&Lottery.untouchedDefault(data);if(blanked)Lottery.blankOut(data);
   sync.quiet=true;
   try{
     const ok=await change(s=>{const rev=s.rev,display=s.display;for(const k of Object.keys(s))delete s[k];Object.assign(s,data,{rev,display:announce?"ready":display==="result"&&data.display==="result"?"result":"ready"});},
       announce?"已載入雲端最後儲存的資料（"+new Date(cloud.savedAt).toLocaleString("zh-TW",{hour12:false})+"）。":undefined);
     if(!ok)return false;
   }finally{sync.quiet=false;}
-  setCloudMeta({savedAt:cloud.savedAt,dirty:false});sync.status="ok";sync.time=Date.now();sync.cloudAt=0;
+  setCloudMeta({savedAt:cloud.savedAt,dirty:blanked});sync.status="ok";sync.time=Date.now();sync.cloudAt=0;
+  if(blanked)scheduleSync();
   editRev=state.rev;if(view==="settings")loadSettings();renderHealth();
   return true;
 }
@@ -808,6 +814,12 @@ function renderCloudShare(){
     else site.textContent=siteCloudUrl?"網站已設定試算表，可按「輸入密碼載入雲端資料」。":"";
   }
   $("siteCloudLoad").hidden=!(web&&!on&&siteCloudUrl);
+  urlHint();
+}
+// 輸入框的網址和 cloud.json 登記的不同時（例如還留著舊的部署作業網址），提醒並可一鍵改回
+function urlHint(){
+  const v=$("onlineUrl").value.trim();
+  $("onlineUrlHint").hidden=!(siteCloudUrl&&v&&v!==siteCloudUrl);
 }
 // 網站記住的試算表：GitHub Pages 上與 Lottery.html 同一層的 cloud.json（只放 Apps Script 網址，不放密碼）。
 // 新設備開啟網址時，只要輸入一次上傳密碼就會載入雲端活動資料，之後這台設備會記住。
@@ -1445,6 +1457,8 @@ async function importPrizeList(){
 }
 function setup(){
   state=read();
+  // 這台電腦存的是舊版帶入的總會預設資料：存回全空白，已連結雲端的話也一併更新雲端
+  if(read.blanked&&!VIEWER&&!projection){read.blanked=false;try{store(state);}catch{}if(state.online.url&&state.online.token){setCloudMeta({dirty:true});setTimeout(()=>scheduleSync(),0);}}
   if(!projection){cleanStorage();if(STORE===localStorage&&localStorage.getItem(KEY)&&!/"img:/.test(localStorage.getItem(KEY))&&/"data:image\//.test(localStorage.getItem(KEY)))try{store(state);}catch{}}   // 舊版資料：圖片改為共用存放
   if(STAGE_PAGE&&!projection)document.body.classList.add("stage-page");
   if(BACKEND){document.body.classList.add("backend");show("settings");}
@@ -1554,6 +1568,8 @@ function setup(){
   $("cloudFile").onclick=downloadCloudFile;$("cloudLink").onclick=copyCloudLink;$("stageLink").onclick=copyStageLink;
   $("stageOpen").onclick=()=>stageGate("open");$("stageReset").onclick=()=>stageGate("reset");$("stageClose").onclick=()=>stageGate("close");
   $("siteCloudLoad").onclick=()=>offerSiteCloud(true);siteCloud();
+  $("onlineUrl").addEventListener("input",urlHint);
+  $("onlineUrlFix").onclick=()=>{$("onlineUrl").value=siteCloudUrl;$("onlineUrl").dispatchEvent(new Event("input",{bubbles:true}));note("已改用網站登記的網址，請按「儲存並立即同步」。");};
   $("openStage").href="stage.html"+UNIT_QS;renderUnit();
   // 改了號碼就清掉上一筆的結果，避免按到別的號碼的「確認領取」
   $("claimInput").oninput=()=>{if(!$("claimInput").value.trim())claimView();else $("claimResult").replaceChildren();};

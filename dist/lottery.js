@@ -21,6 +21,13 @@ const Lottery = (() => {
   const defaultBrand={title:"國際佛光會中華總會",event:"2026 會員大會",logo:"",palette:"blia"};
   // 新單位（網址有 ?unit=）從全空白開始：沒有獎項、號碼池與名單，標題請到活動設定修改
   const blankBrand={title:"摸彩活動",event:"請到活動設定修改活動名稱",logo:"",palette:"blia"};
+  // 從沒動過的總會預設資料（舊版在新單位第一次開啟時會帶入），可安全換成全空白
+  function untouchedDefault(s) {
+    const b=s.brand||{};
+    return !s.history?.length&&!s.pool?.length&&!s.roster?.length&&!b.logo&&b.title===defaultBrand.title&&b.event===defaultBrand.event
+      &&s.prizes?.length===catalog.length&&s.prizes.every((p,i)=>p.name===catalog[i][1]&&p.sponsor===catalog[i][0]&&p.qty===catalog[i][2]&&!p.queue?.length&&!p.image);
+  }
+  function blankOut(s) { s.brand={...blankBrand};s.prizes=[];s.selected=0;s.batch=1;return s; }
   function initial(opt={}) {
     if(opt.blank)return {...initial(),brand:{...blankBrand},prizes:[]};
     return {brand:{...defaultBrand},version:1, rev:0, poolText:"", pool:[], selected:0, batch:1, history:[], display:"ready",
@@ -329,7 +336,7 @@ const Lottery = (() => {
     (s.roster??[]).forEach(p=>p.number=str(p.number));
     return s;
   }
-  return {defaultBrand,initial,parseNumbers,remaining,available,sample,setPool,configure,draw,
+  return {defaultBrand,initial,untouchedDefault,blankOut,parseNumbers,remaining,available,sample,setPool,configure,draw,
     activeIds,savePrize,removePrize,drawRound,lookup,winners,voidAndRedraw,claim,unclaim,setRoster,awardedIn,
     parseCode,key,resolve,match,person,migrate,importPrizes,mergeClaims,displayDigits,showCode,setNumberDisplay};
 })();
