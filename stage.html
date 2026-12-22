@@ -408,7 +408,7 @@ textarea.multiline{resize:vertical;min-height:2.6em;font:inherit;line-height:1.4
 <form class="paper" id="onlineForm"><h2>雲端保存與線上查詢</h2><p>連結自己的 Google 試算表後，所有活動資料（設定、名單、中獎與領獎紀錄）會自動存到試算表，多台兌獎電腦也能即時同步。中獎時，查詢頁會顯示會議編號、獎品、姓名、分會與兌獎資訊。設定方式請見說明文件。</p>
 <label>Google Apps Script 網址<input id="onlineUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
 <label>上傳密碼<input id="onlineToken" type="password" autocomplete="off"></label>
-<label>兌獎資訊（中獎時顯示在查詢頁，例如地點、時間、應攜帶的證件）<textarea id="onlineInfo" rows="3" maxlength="600" placeholder="例如：請於 12:00–14:00 攜帶摸彩券至一樓大廳兌獎區領獎"></textarea></label><label class="check-line"><input type="checkbox" id="onlineFullName"> 會員中獎查詢頁顯示完整姓名（未勾選時遮住中間的字，例如「王○明」；工作人員兌獎頁一律顯示完整姓名）</label>
+<label>兌獎資訊（中獎時顯示在查詢頁，例如地點、時間、應攜帶的證件）<textarea id="onlineInfo" rows="3" maxlength="600" placeholder="例如：請於 12:00–14:00 攜帶摸彩券至一樓大廳兌獎區領獎"></textarea></label><label class="check-line"><input type="checkbox" id="onlineFullName"> 會員中獎查詢頁顯示完整姓名（未勾選時遮住中間的字，例如「王O明」；工作人員兌獎頁一律顯示完整姓名）</label>
 <p class="health-line" id="onlineStatus"></p><p class="health-line" id="siteCloud" hidden></p><button type="button" class="outline" id="siteCloudLoad" hidden>輸入密碼載入雲端資料</button><div class="prize-tools" id="cloudTools" hidden><button type="button" class="outline" id="cloudLoad">載入雲端資料</button><button type="button" class="text-button" id="cloudOverwrite">以這台電腦的資料覆蓋雲端</button></div><div class="prize-tools"><button class="solid">儲存並立即同步</button><a class="text-button" id="onlineOpen" target="_blank" rel="noopener" hidden>開啟查詢頁</a><a class="text-button" id="staffOpen" target="_blank" rel="noopener" hidden>開啟兌獎人員版查詢頁</a></div>
 <div class="cloud-share" id="cloudShare" hidden><strong>其他設備免設定</strong><p>用下面的檔案或連結開啟，就會自動連結雲端並載入最新資料，不必再輸入網址與密碼。內含上傳密碼，只給工作人員使用。</p>
 <div class="prize-tools"><button type="button" class="outline" id="cloudFile">下載已連結雲端的 Lottery.html</button><button type="button" class="outline" id="cloudLink">複製設定連結</button><button type="button" class="outline" id="stageLink" hidden>複製舞台授權連結</button></div></div><div class="cloud-share stage-gate" id="stageGate" hidden><strong>開放設定</strong><p class="gate-note">隨時可以開關，立即生效。不必重新部署 Apps Script，網址也不會變；請勿封存部署或改權限，否則後台與抽獎舞台也會斷線。</p><div class="gate-row" id="lookupRow"><div><b>會員中獎查詢</b><p id="lookupText">正在讀取…</p></div><button type="button" class="outline" id="lookupToggle" hidden></button></div><div class="gate-row" id="staffRow"><div><b>工作人員兌獎</b><p id="staffText">正在讀取…</p></div><button type="button" class="outline" id="staffToggle" hidden></button></div><div class="gate-row" id="stageRow"><div><b>抽獎舞台開獎</b><p id="stageGateText">正在讀取…</p><div class="prize-tools"><button type="button" class="solid" id="stageOpen">開放舞台開獎</button><button type="button" class="outline" id="stageReset" hidden>更換開獎電腦</button><button type="button" class="text-button" id="stageClose" hidden>關閉舞台開獎</button></div></div></div></div></form>
@@ -1059,7 +1059,7 @@ const VIEWER=STAGE_PAGE&&!(()=>{try{const d=JSON.parse(localStorage.getItem(STAG
 const KEY=VIEWER?BASE_KEY+".public":STAGE_PAGE?STAGE_STORE:BASE_KEY;
 const APP_VERSION="版本 2026-12-15・後幾碼顯示";
 // 產生 Lottery.html 時會換成這一版的識別碼，網站版用來判斷網站上是否已有新版本
-const BUILD_ID="ed1226d4a147";
+const BUILD_ID="f7b6b50fe188";
 // 單一檔案版（Lottery.html）在任何修改前先留一份原始內容，用來產生「已連結雲端」的專用檔。
 const PRISTINE=[...document.scripts].some(x=>x.src)?"":"<!doctype html>\n"+document.documentElement.outerHTML;
 // 其他設備免設定：專用檔內的 BLIA_CLOUD，或設定連結網址中的 #cloud=…
