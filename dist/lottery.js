@@ -19,7 +19,10 @@ const Lottery = (() => {
     ["朱唐妹","海能量水果清潔液＋環境清潔液禮盒",30,"份",""]
   ];
   const defaultBrand={title:"國際佛光會中華總會",event:"2026 會員大會",logo:"",palette:"blia"};
-  function initial() {
+  // 新單位（網址有 ?unit=）從全空白開始：沒有獎項、號碼池與名單，標題請到活動設定修改
+  const blankBrand={title:"摸彩活動",event:"請到活動設定修改活動名稱",logo:"",palette:"blia"};
+  function initial(opt={}) {
+    if(opt.blank)return {...initial(),brand:{...blankBrand},prizes:[]};
     return {brand:{...defaultBrand},version:1, rev:0, poolText:"", pool:[], selected:0, batch:1, history:[], display:"ready",
       roster:[], claims:{}, online:{url:"",token:""},
       prizes:catalog.map(([sponsor,name,qty,unit,note]) => ({sponsor,name,qty,unit,note,mode:"live",queue:[]}))};
