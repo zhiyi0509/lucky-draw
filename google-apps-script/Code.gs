@@ -13,7 +13,7 @@ const STATE_CHUNK = 40000;       // 每格最多 5 萬字，分段存放
 const CLAIM_SHEET = "領獎紀錄";   // 多台兌獎電腦共用，每次領取或取消新增一列
 const LOG_SHEET = "開獎紀錄";     // 每輪開獎結果，方便直接查看
 const VIEW_SHEETS = ["獎項設定", "參加名單"];   // 摸彩系統的設定，方便在試算表直接查看（修改請在摸彩系統）
-const VERSION = 9;
+const VERSION = 10;
 
 // 查詢頁。網址加上 ?staff=1 為兌獎人員版：輸入上傳密碼後可直接登記領取（不能取消）。
 function doGet(e) {
@@ -356,7 +356,7 @@ function lookup(input, key) {
     if (!staffKey(key)) return { error: "兌獎密碼不正確，請重新輸入。", badKey: true };
     result.staff = true;
   }
-  // 中獎人的姓名與分會：兌獎人員版顯示完整姓名；會員查詢頁依後台設定，預設遮住中間的字（王○明）
+  // 中獎人的姓名與分會：兌獎人員版顯示完整姓名；會員查詢頁依後台設定，預設遮住中間的字（王O明）
   if (prize && Array.isArray(value)) {
     result.name = result.staff || props.getProperty("NAME_FULL") === "1" ? value[1] : maskName(value[1]);
     result.branch = value[2];
@@ -369,8 +369,8 @@ function lookup(input, key) {
 function maskName(name) {
   const c = Array.from(String(name || ""));
   if (c.length <= 1) return c.join("");
-  if (c.length === 2) return c[0] + "○";
-  return c[0] + "○".repeat(c.length - 2) + c[c.length - 1];
+  if (c.length === 2) return c[0] + "O";
+  return c[0] + "O".repeat(c.length - 2) + c[c.length - 1];
 }
 
 function staffKey(key) {
