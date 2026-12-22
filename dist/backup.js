@@ -154,25 +154,26 @@ const Backup = (() => {
   }
 
   // ---- 參加名單 ----
-  const headerRules=[["number",/號碼|券號|編號/,"會議編號"],["name",/姓名|名字/,"姓名"],["district",/督導/,"督導區"],["branch",/分會/,"分會"]];
+  const headerRules=[["number",/號碼|券號|編號/,"摸彩號碼"],["name",/姓名|名字/,"姓名"],["district",/督導/,"督導區"],["branch",/分會/,"分會"]];
   function rosterFromRows(rows){
     const norm=v=>String(v??"").normalize("NFKC").trim();
     const headerAt=rows.findIndex(r=>r.some(v=>/號碼|券號|編號/.test(norm(v))));
-    if(headerAt<0)throw Error("找不到「會議編號」欄位。第一列請填欄位名稱：會議編號、姓名、督導區、分會。");
+    if(headerAt<0)throw Error("找不到「摸彩號碼」欄位。第一列請填欄位名稱：摸彩號碼、姓名、分會（督導區、分會可省略）。");
     const header=rows[headerAt].map(norm),col={};
     for(const [key,rule] of headerRules)col[key]=header.findIndex(h=>rule.test(h));
-    const missing=headerRules.filter(([key])=>col[key]<0).map(h=>h[2]);
+    // 督導區、分會可以沒有這一欄，或內容空白
+    const missing=headerRules.filter(([key])=>col[key]<0&&key!=="district"&&key!=="branch").map(h=>h[2]);
     if(missing.length)throw Error("名單缺少欄位："+missing.join("、")+"。");
     const people=[],seen=new Map();
     rows.slice(headerAt+1).forEach((r,i)=>{
       const line=headerAt+i+2,raw=norm(r[col.number]).toUpperCase();
       if(!r.some(v=>norm(v)))return;
       const code=L.parseCode(raw);
-      if(!code||code.value<1)throw Error("第 "+line+" 列的會議編號「"+raw+"」無效，例如 TW00027。");
+      if(!code||code.value<1)throw Error("第 "+line+" 列的摸彩號碼「"+raw+"」無效，例如 TW00027。");
       const number=raw,k=L.key(raw);
-      if(seen.has(k))throw Error("會議編號 "+raw+" 重複（第 "+seen.get(k)[0]+" 列與第 "+line+" 列）。");
+      if(seen.has(k))throw Error("摸彩號碼 "+raw+" 重複（第 "+seen.get(k)[0]+" 列與第 "+line+" 列）。");
       seen.set(k,[line]);
-      people.push({number,name:norm(r[col.name]),district:norm(r[col.district]),branch:norm(r[col.branch])});
+      people.push({number,name:norm(r[col.name]),district:col.district<0?"":norm(r[col.district]),branch:col.branch<0?"":norm(r[col.branch])});
     });
     if(!people.length)throw Error("名單中沒有資料。");
     return people;
@@ -194,7 +195,7 @@ const Backup = (() => {
   }
   function personMap(s){return new Map((s.roster??[]).map(p=>[L.key(p.number),p]));}
   function winnerRows(s){
-    const people=personMap(s),claims=s.claims??{},rows=[["輪次","獎品","贊助者","會議編號","姓名","督導區","分會","狀態","領取時間","抽法","開獎時間（臺北）"]];
+    const people=personMap(s),claims=s.claims??{},rows=[["輪次","獎品","贊助者","摸彩號碼","姓名","督導區","分會","狀態","領取時間","抽法","開獎時間（臺北）"]];
     for(const r of s.history)for(const n of r.numbers){
       const p=people.get(L.key(n))??{},voided=(r.voided??[]).includes(n);
       rows.push([r.round,r.name,r.sponsor,pad4(n),p.name??"",p.district??"",p.branch??"",
@@ -207,7 +208,7 @@ const Backup = (() => {
     const people=personMap(s),claims=s.claims??{};
     const list=L.winners(s).map(({number,round})=>{const p=people.get(L.key(number))??{};return {...p,number,round};});
     list.sort((a,b)=>(a.district??"").localeCompare(b.district??"","zh-Hant")||(a.branch??"").localeCompare(b.branch??"","zh-Hant")||String(a.number).localeCompare(String(b.number),"en",{numeric:true}));
-    return [["督導區","分會","會議編號","姓名","獎品","贊助者","輪次","狀態"],
+    return [["督導區","分會","摸彩號碼","姓名","獎品","贊助者","輪次","狀態"],
       ...list.map(w=>[w.district??"",w.branch??"",pad4(w.number),w.name??"",w.round.name,w.round.sponsor,w.round.round,claims[w.number]?"已領取":"未領取"])];
   }
   // 欄位與「匯入獎項清單」相同，可直接當範本修改後匯入；已抽出、剩餘兩欄匯入時忽略。
@@ -260,7 +261,7 @@ const Backup = (() => {
   }
   function prizeTemplate(s){return writeXlsx([{name:"獎項設定",rows:prizeRows(s),widths:[30,12,8,6,10,22,20,8,8]}]);}
   function rosterRows(s){
-    return [["會議編號","姓名","督導區","分會"],...(s.roster??[]).map(p=>[pad4(p.number),p.name,p.district,p.branch])];
+    return [["摸彩號碼","姓名","督導區","分會"],...(s.roster??[]).map(p=>[pad4(p.number),p.name,p.district,p.branch])];
   }
   function backupSheets(s){
     const json=JSON.stringify(s),chunks=[["此工作表用於還原系統，請勿修改。"]];

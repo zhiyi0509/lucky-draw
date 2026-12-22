@@ -17,7 +17,7 @@ const VIEWER=STAGE_PAGE&&!(()=>{try{const d=JSON.parse(localStorage.getItem(STAG
   &&!(()=>{try{return localStorage.getItem(CONNECT_KEY);}catch{return null;}})()
   &&!/[#&]cloud=/.test(location.hash)&&!new URLSearchParams(location.search).has("stage");
 const KEY=VIEWER?BASE_KEY+".public":STAGE_PAGE?STAGE_STORE:BASE_KEY;
-const APP_VERSION="版本 2026-12-22・多單位";
+const APP_VERSION="版本 2026-12-22・摸彩號碼";
 // 產生 Lottery.html 時會換成這一版的識別碼，網站版用來判斷網站上是否已有新版本
 const BUILD_ID="dev";
 // 單一檔案版（Lottery.html）在任何修改前先留一份原始內容，用來產生「已連結雲端」的專用檔。
@@ -37,7 +37,7 @@ const BACKEND=!STAGE_PAGE&&!projection&&/^https?:$/.test(location.protocol);
 const format=n=>String(n);
 // 獎品名稱、贊助者可換行：抽獎舞台照樣換行，清單與紀錄等一行顯示的地方改成空格
 const oneLine=t=>String(t??"").replace(/\s*\n\s*/g," ");
-// 舞台、投影、開獎紀錄只顯示後幾碼（依「活動設定 → 號碼顯示方式」）；兌獎與匯出仍使用完整會議編號。
+// 舞台、投影、開獎紀錄只顯示後幾碼（依「活動設定 → 號碼顯示方式」）；兌獎與匯出仍使用完整摸彩號碼。
 let digitsCache={key:"",k:0};
 function displayDigits(){
   if(projection)return state.shownDigits??0;
@@ -265,7 +265,7 @@ function displayPreview(){
   let pool=state.pool;try{const t=$("pool").value.trim();if(t)pool=Lottery.parseNumbers(t);}catch{}
   const mode=$("numberDisplay").value,k=Lottery.displayDigits(pool,mode),sample=pool[Math.min(pool.length-1,Math.floor(pool.length*.6))];
   $("displayNote").textContent=!pool.length?"":mode!=="auto"&&mode!=="full"&&!k?"只顯示後 "+mode+" 碼時有號碼會重複，儲存時將無法通過，請選更多位數。":
-    k?"舞台與開獎紀錄顯示後 "+k+" 碼，例如 "+sample+" 顯示為「"+Lottery.showCode(sample,k)+"」":"顯示完整會議編號，例如 "+sample;
+    k?"舞台與開獎紀錄顯示後 "+k+" 碼，例如 "+sample+" 顯示為「"+Lottery.showCode(sample,k)+"」":"顯示完整摸彩號碼，例如 "+sample;
 }
 function revision(s){if(s.rev!==editRev)throw Error("另一個操作已更新活動，請重新開啟活動設定後再儲存。");}
 // 活動設定的草稿：輸入中、尚未按「儲存」的內容也會即時保存在這台電腦，重新開啟頁面後自動還原。
@@ -509,7 +509,7 @@ async function voidTicket(ticket){
   let replacement="";
   if(p?.mode==="preset"){
     const next=p.queue[0];
-    replacement=prompt("「"+oneLine(p.name)+"」是後台預設號碼獎項，請輸入補上的會議編號：",next?format(next):"");
+    replacement=prompt("「"+oneLine(p.name)+"」是後台預設號碼獎項，請輸入補上的摸彩號碼：",next?format(next):"");
     if(replacement===null)return false;
   }
   let result;
@@ -1553,7 +1553,7 @@ function setup(){
   $("reset").onclick=()=>{const rev=state.rev;if(prompt("確定清除全部中獎紀錄、領獎登記與預設號碼？請輸入「清除彩排」確認。")==="清除彩排")change(s=>{if(s.rev!==rev)throw Error("活動已更新，請重新確認再清除。");s.history=[];s.claims={};s.prizes.forEach(p=>p.queue=[]);s.display="ready";s.batch=1;},"已清除彩排紀錄、領獎登記與預設號碼。");};
   $("voidForm").onsubmit=async e=>{
     e.preventDefault();
-    if(!$("voidInput").value.trim()){note("請輸入要作廢的會議編號。");return;}
+    if(!$("voidInput").value.trim()){note("請輸入要作廢的摸彩號碼。");return;}
     const found=findCode($("voidInput").value,state.history.flatMap(r=>r.numbers));
     if(found.error){note(found.error);return;}
     if(!found.code){note("查無 "+$("voidInput").value.trim().toUpperCase()+" 的中獎紀錄。");return;}

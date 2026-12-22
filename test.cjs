@@ -161,10 +161,14 @@ test("領獎登記：只能領一次，作廢前須先取消領取",()=>{
 test("名單匯入：辨識欄位、全形與前置零，拒絕重複與缺欄",()=>{
  const people=B.rosterFromRows([["2026 會員大會"],["抽獎號碼","姓名","督導區","分會"],["０００７","王小明","北區","台北"],["",""," "],[12,"林美","南區","高雄"]]);
  assert.deepEqual(people,[{number:"0007",name:"王小明",district:"北區",branch:"台北"},{number:"12",name:"林美",district:"南區",branch:"高雄"}]);
- assert.deepEqual(B.rosterFromRows([["會議編號","姓名","督導區","分會"],["tw00027","甲","北區","台北"],["ＭＹ5","乙","海外","吉隆坡"]]).map(p=>p.number),["TW00027","MY5"]);
- assert.throws(()=>B.rosterFromRows([["會議編號","姓名","督導區","分會"],["TW27","a","",""],["TW00027","b","",""]]),/重複/);
+ assert.deepEqual(B.rosterFromRows([["摸彩號碼","姓名","督導區","分會"],["tw00027","甲","北區","台北"],["ＭＹ5","乙","海外","吉隆坡"]]).map(p=>p.number),["TW00027","MY5"]);
+ assert.throws(()=>B.rosterFromRows([["摸彩號碼","姓名","督導區","分會"],["TW27","a","",""],["TW00027","b","",""]]),/重複/);
+ // 分會、督導區可以空白，也可以沒有這一欄；欄名寫「會議編號」也可以
+ assert.deepEqual(B.rosterFromRows([["摸彩號碼","姓名","分會"],["TW00001","甲",""],["TW00002","乙","台北"]]).map(p=>[p.number,p.name,p.district,p.branch]),[["TW00001","甲","",""],["TW00002","乙","","台北"]]);
+ assert.deepEqual(B.rosterFromRows([["會議編號","姓名"],["TW00003","丙"]]).map(p=>[p.number,p.branch]),[["TW00003",""]]);
+ assert.throws(()=>B.rosterFromRows([["摸彩號碼","分會"],["TW00003","台北"]]),/姓名/);
  assert.throws(()=>B.rosterFromRows([["抽獎號碼","姓名","督導區","分會"],[7,"a","",""],["0007","b","",""]]),/重複/);
- assert.throws(()=>B.rosterFromRows([["抽獎號碼","姓名"],[7,"a"]]),/督導區、分會/);
+ assert.equal(B.rosterFromRows([["抽獎號碼","姓名"],[7,"a"]])[0].branch,"");
  assert.throws(()=>B.rosterFromRows([["抽獎號碼","姓名","督導區","分會"],["12A","a","",""]]),/無效/);
  assert.deepEqual(B.parseCsv('抽獎號碼,姓名\r\n7,"王, ""小明"""\n'),[["抽獎號碼","姓名"],["7",'王, "小明"']]);
  assert.equal(B.decodeText(new Uint8Array([0xa4,0xa4,0xb5,0xd8])),"中華");
@@ -185,14 +189,14 @@ test("Lottery.html 與 dist/ 內容一致（修改後請執行 node build.cjs）
  assert.equal(fs.readFileSync(__dirname+"/Lottery.html","utf8").replace(/\r\n/g,"\n"),require("./build.cjs").build());
  assert.equal(fs.readFileSync(__dirname+"/stage.html","utf8").replace(/\r\n/g,"\n"),require("./build.cjs").buildStage());
 });
-test("會議編號：多種開頭、位數不固定、只打數字也能找到",()=>{
+test("摸彩號碼：多種開頭、位數不固定、只打數字也能找到",()=>{
  const s=L.initial();L.setPool(s,"TW00001-TW00030, tw00099, MY1-MY30, 7777");
  assert.equal(s.pool.length,62);assert.equal(s.pool[0],"TW00001");assert.equal(s.pool[30],"TW00099");assert.equal(s.pool[31],"MY1");
  assert.deepEqual(L.parseNumbers("TW00008-00010"),["TW00008","TW00009","TW00010"]);
  assert.equal(L.resolve(s.pool,"tw27"),"TW00027");assert.equal(L.resolve(s.pool,"ＴＷ０００２７"),"TW00027");
  assert.equal(L.resolve(s.pool,"99"),"TW00099");assert.equal(L.resolve(s.pool,"7777"),"7777");
  assert.throws(()=>L.resolve(s.pool,"27"),/多個編號符合.*TW00027.*MY27/);
- assert.equal(L.resolve(s.pool,"TW31"),null);assert.throws(()=>L.resolve(s.pool,"T W1"),/請輸入會議編號/);
+ assert.equal(L.resolve(s.pool,"TW31"),null);assert.throws(()=>L.resolve(s.pool,"T W1"),/請輸入摸彩號碼/);
  L.savePrize(s,0,{name:"尾數獎",sponsor:"大會",qty:10,mode:"ending",endingText:"99",digitPlace:"lastTwo"});
  assert.deepEqual(L.draw(s).numbers,["TW00099"]);
  preset(s,1,"tw5");assert.deepEqual(s.prizes[1].queue,["TW00005"]);
@@ -247,7 +251,7 @@ test("號碼池兩種格式：含英文字母或後幾碼，查詢頁兩種輸�
  assert.throws(()=>qb("27"),/末 2 碼都是 27/);
  assert.equal(L.resolve(b.pool,"TW00027"),"027");assert.equal(L.resolve(b.pool,"27"),"027");
  const m=L.initial();L.setPool(m,"TW00001-TW00100, MY00001-MY00100");
- assert.throws(()=>L.match(m.pool,"00027",true),/TW00027、MY00027.*完整會議編號/);
+ assert.throws(()=>L.match(m.pool,"00027",true),/TW00027、MY00027.*完整摸彩號碼/);
 });
 test("多台兌獎電腦：合併雲端領獎紀錄",()=>{
  const s=L.initial();L.setPool(s,"TW00001-TW00100");s.prizes[0].qty=3;s.batch=3;const r=L.draw(s,1000);

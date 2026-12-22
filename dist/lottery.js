@@ -35,7 +35,7 @@ const Lottery = (() => {
       prizes:catalog.map(([sponsor,name,qty,unit,note]) => ({sponsor,name,qty,unit,note,mode:"live",queue:[]}))};
   }
   function requireValue(ok, msg) { if (!ok) throw Error(msg); }
-  // 會議編號＝英文字母開頭（可省略）＋數字，例如 TW00001、MY12、0027。
+  // 摸彩號碼＝英文字母開頭（可省略）＋數字，例如 TW00001、MY12、0027。
   // 同一開頭、數值相同的編號視為同一張券（TW27 與 TW00027 相同）。
   function parseCode(text) {
     const m=/^([A-Z]*)(\d{1,9})$/.exec(String(text??"").normalize("NFKC").trim().toUpperCase());
@@ -51,7 +51,7 @@ const Lottery = (() => {
     const add=code=>{const k=key(code);requireValue(!seen.has(k),"號碼重複："+(seen.get(k)===code?code:seen.get(k)+" 與 "+code));seen.set(k,code);codes.push(code);};
     for (const token of tokens) {
       const m=/^([A-Z]*)(\d{1,9})(?:-([A-Z]*)(\d{1,9}))?$/.exec(token);
-      requireValue(m,"請使用會議編號、逗號或連續區間，例如 TW00001-TW00300, TW00305。");
+      requireValue(m,"請使用摸彩號碼、逗號或連續區間，例如 TW00001-TW00300, TW00305。");
       const prefix=m[1],start=Number(m[2]);
       requireValue(start>0,"號碼須大於 0："+token);
       if(m[4]===undefined){add(prefix+m[2]);continue;}
@@ -65,15 +65,15 @@ const Lottery = (() => {
     return codes;
   }
   // 把輸入（可只打數字）對應到清單中的正式編號。找不到回傳 null；只打數字但有多種開頭符合時要求輸入完整編號。
-  // 依號碼池的格式比對輸入。號碼池可以是含英文字母的會議編號（TW00027），也可以只用後幾碼（027）。
-  // 輸入可以是完整會議編號或後幾碼：號碼池是後幾碼時，取輸入的末幾碼比對；輸入比號碼池短時，比對號碼的末幾碼。
+  // 依號碼池的格式比對輸入。號碼池可以是含英文字母的摸彩號碼（TW00027），也可以只用後幾碼（027）。
+  // 輸入可以是完整摸彩號碼或後幾碼：號碼池是後幾碼時，取輸入的末幾碼比對；輸入比號碼池短時，比對號碼的末幾碼。
   // strict（參與者查詢頁）：只輸入部分號碼時，必須只對得上一個號碼；工作人員頁面另外允許省略前面的 0（27 = TW00027）。
   function match(list,text,strict=false) {
     const c=parseCode(text);
-    requireValue(c,"請輸入會議編號，例如 TW00027 或 27。");
+    requireValue(c,"請輸入摸彩號碼，例如 TW00027 或 27。");
     const codes=[...new Set(list)].map(code=>[code,parseCode(code)]).filter(x=>x[1]);
     const pick=(hits,partial=false)=>{
-      requireValue(hits.length<=1,!partial?"有多個編號符合「"+String(text).trim()+"」："+hits.slice(0,5).map(h=>h[0]).join("、")+"，請輸入完整會議編號。"
+      requireValue(hits.length<=1,!partial?"有多個編號符合「"+String(text).trim()+"」："+hits.slice(0,5).map(h=>h[0]).join("、")+"，請輸入完整摸彩號碼。"
         :"有 "+hits.length+" 個號碼的末 "+c.digits.length+" 碼都是 "+c.digits+"，請輸入摸彩券上完整的號碼。");
       return hits[0]?.[0]??null;};
     const tailOf=([,d])=>!d.prefix&&c.digits.length>d.digits.length&&c.digits.endsWith(d.digits); // 號碼池為後幾碼、輸入較長
@@ -125,7 +125,7 @@ const Lottery = (() => {
     s.pool=pool;s.poolText=text.trim();s.display="ready";
   }
   // 舞台與開獎紀錄的號碼顯示方式：只顯示後幾碼（不含英文字母）。
-  // mode："auto"（預設，取最少且不會重複的位數）、"full"（完整會議編號）或 "3"～"6"（固定後幾碼）。
+  // mode："auto"（預設，取最少且不會重複的位數）、"full"（完整摸彩號碼）或 "3"～"6"（固定後幾碼）。
   function suffixUnique(pool,k) {
     const seen=new Set();
     for(const code of pool){const c=parseCode(code);if(!c)return false;const t=c.digits.padStart(k,"0").slice(-k);if(seen.has(t))return false;seen.add(t);}
@@ -303,8 +303,8 @@ const Lottery = (() => {
   function setRoster(s,people) {
     const seen=new Set();
     for(const p of people){
-      requireValue(parseCode(p.number)&&tail(p.number)>0,"名單中有無效的會議編號："+p.number);
-      requireValue(!seen.has(key(p.number)),"名單中的會議編號重複："+p.number);
+      requireValue(parseCode(p.number)&&tail(p.number)>0,"名單中有無效的摸彩號碼："+p.number);
+      requireValue(!seen.has(key(p.number)),"名單中的摸彩號碼重複："+p.number);
       seen.add(key(p.number));
     }
     s.roster=people.map(({number,name,district,branch})=>({number:canonical(s,[String(number).toUpperCase()])[0],name,district,branch}));
