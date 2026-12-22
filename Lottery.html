@@ -1082,7 +1082,7 @@ const VIEWER=STAGE_PAGE&&!(()=>{try{const d=JSON.parse(localStorage.getItem(STAG
 const KEY=VIEWER?BASE_KEY+".public":STAGE_PAGE?STAGE_STORE:BASE_KEY;
 const APP_VERSION="版本 2026-12-22・摸彩號碼";
 // 產生 Lottery.html 時會換成這一版的識別碼，網站版用來判斷網站上是否已有新版本
-const BUILD_ID="21e5e5e048c4";
+const BUILD_ID="0261ece8ea3a";
 // 單一檔案版（Lottery.html）在任何修改前先留一份原始內容，用來產生「已連結雲端」的專用檔。
 const PRISTINE=[...document.scripts].some(x=>x.src)?"":"<!doctype html>\n"+document.documentElement.outerHTML;
 // 其他設備免設定：專用檔內的 BLIA_CLOUD，或設定連結網址中的 #cloud=…
@@ -2079,7 +2079,8 @@ async function connectPreset(preset=presetCloud()){
       if(empty||preset.replace||confirm("要載入雲端 "+new Date(cloud.savedAt).toLocaleString("zh-TW",{hour12:false})+" 儲存的活動資料嗎？這台電腦目前的資料會被取代。")){await cloudApply(cloud,{url:preset.url,token:preset.token});return true;}
       return false;
     }
-    if(await change(s=>{s.online={...s.online,url:preset.url,token:preset.token};},"已連結雲端保存。"))return true;
+    // 雲端還沒有資料（新的試算表）：連結後也要把網址與密碼顯示在活動設定
+    if(await change(s=>{s.online={...s.online,url:preset.url,token:preset.token};},"已連結雲端保存。")){editRev=state.rev;if(view==="settings")loadSettings();return true;}
   }catch(e){note("無法連結雲端："+e.message);}
   return false;
 }
