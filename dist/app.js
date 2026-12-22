@@ -1016,7 +1016,8 @@ async function connectPreset(preset=presetCloud()){
       if(empty||preset.replace||confirm("要載入雲端 "+new Date(cloud.savedAt).toLocaleString("zh-TW",{hour12:false})+" 儲存的活動資料嗎？這台電腦目前的資料會被取代。")){await cloudApply(cloud,{url:preset.url,token:preset.token});return true;}
       return false;
     }
-    if(await change(s=>{s.online={...s.online,url:preset.url,token:preset.token};},"已連結雲端保存。"))return true;
+    // 雲端還沒有資料（新的試算表）：連結後也要把網址與密碼顯示在活動設定
+    if(await change(s=>{s.online={...s.online,url:preset.url,token:preset.token};},"已連結雲端保存。")){editRev=state.rev;if(view==="settings")loadSettings();return true;}
   }catch(e){note("無法連結雲端："+e.message);}
   return false;
 }
