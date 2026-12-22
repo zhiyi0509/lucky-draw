@@ -1,6 +1,12 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const BASE_KEY="blia.assembly.2026.lottery.v1";
+// 多單位共用同一個網站：網址加上 ?unit=單位代碼（英文小寫、數字、連字號），
+// 各單位的瀏覽器資料分開存放，雲端試算表依 cloud.json 的 units 登記對應。
+const UNIT_PARAM=new URLSearchParams(location.search).get("unit");
+const UNIT=UNIT_PARAM===null?"":String(UNIT_PARAM).trim().toLowerCase();
+const UNIT_BAD=UNIT_PARAM!==null&&!/^[a-z0-9][a-z0-9-]{0,31}$/.test(UNIT);
+const UNIT_QS=UNIT&&!UNIT_BAD?"?unit="+encodeURIComponent(UNIT):"";
+const BASE_KEY="blia.assembly.2026.lottery.v1"+(UNIT?".u."+(UNIT_BAD?"invalid":UNIT):"");
 // 抽獎舞台專用網址（stage.html）：這台設備還沒輸入過上傳密碼時為「觀看模式」，
 // 不需密碼，從雲端讀取舞台用的資料（不含參加名單與後台預設號碼），資料另存，不影響主控台。
 const STAGE_PAGE=!!window.BLIA_STAGE_PAGE;
@@ -11,7 +17,7 @@ const VIEWER=STAGE_PAGE&&!(()=>{try{const d=JSON.parse(localStorage.getItem(STAG
   &&!(()=>{try{return localStorage.getItem(CONNECT_KEY);}catch{return null;}})()
   &&!/[#&]cloud=/.test(location.hash)&&!new URLSearchParams(location.search).has("stage");
 const KEY=VIEWER?BASE_KEY+".public":STAGE_PAGE?STAGE_STORE:BASE_KEY;
-const APP_VERSION="版本 2026-12-15・後幾碼顯示";
+const APP_VERSION="版本 2026-12-22・多單位";
 // 產生 Lottery.html 時會換成這一版的識別碼，網站版用來判斷網站上是否已有新版本
 const BUILD_ID="dev";
 // 單一檔案版（Lottery.html）在任何修改前先留一份原始內容，用來產生「已連結雲端」的專用檔。
@@ -779,12 +785,12 @@ function downloadCloudFile(){
 }
 // 舞台授權連結：活動前在舞台電腦開一次，這台電腦就能開獎（現場不會跳出密碼視窗）
 async function copyStageLink(){
-  const link=new URL("stage.html",location.href).href.split("#")[0].split("?")[0]+"#cloud="+cloudLinkCode();
+  const link=new URL("stage.html",location.href).href.split("#")[0].split("?")[0]+UNIT_QS+"#cloud="+cloudLinkCode();
   try{await navigator.clipboard.writeText(link);note("已複製舞台授權連結。活動前在舞台電腦開啟一次，這台電腦就能開獎。");}
   catch{prompt("請複製這個舞台授權連結：",link);}
 }
 async function copyCloudLink(){
-  const link=location.origin+location.pathname+"#cloud="+cloudLinkCode();
+  const link=location.origin+location.pathname+UNIT_QS+"#cloud="+cloudLinkCode();
   try{await navigator.clipboard.writeText(link);note("已複製設定連結。在其他設備開啟這個連結，就會自動載入雲端資料。");}
   catch{prompt("請複製這個設定連結：",link);}
 }
@@ -798,7 +804,7 @@ function renderCloudShare(){
   site.hidden=!web;
   if(web&&siteCloudUrl!==null){
     if(on&&siteCloudUrl===state.online.url)site.textContent="✓ 網站已記住這個試算表。其他設備直接開啟網址，輸入一次上傳密碼就會載入資料。";
-    else if(on)site.textContent="網站還沒記住這個試算表：請把上面的 Apps Script 網址填到 GitHub 儲存庫的 cloud.json（見 README），其他設備就只要輸入密碼。";
+    else if(on)site.textContent=UNIT?"cloud.json 為單位「"+UNIT+"」登記的試算表和上面的網址不同：請系統管理者確認 cloud.json 的 units（見 README）。":"網站還沒記住這個試算表：請把上面的 Apps Script 網址填到 GitHub 儲存庫的 cloud.json（見 README），其他設備就只要輸入密碼。";
     else site.textContent=siteCloudUrl?"網站已設定試算表，可按「輸入密碼載入雲端資料」。":"";
   }
   $("siteCloudLoad").hidden=!(web&&!on&&siteCloudUrl);
@@ -806,17 +812,35 @@ function renderCloudShare(){
 // 網站記住的試算表：GitHub Pages 上與 Lottery.html 同一層的 cloud.json（只放 Apps Script 網址，不放密碼）。
 // 新設備開啟網址時，只要輸入一次上傳密碼就會載入雲端活動資料，之後這台設備會記住。
 const SKIP_KEY=KEY+".cloudSkip";
-let siteCloudUrl=null,siteCloudTask=null;
+let siteCloudUrl=null,siteCloudTask=null,siteUnitName="",siteUnitMissing=false;
+// cloud.json：{"url":"總會（網址沒有 ?unit=）","units":{"taipei":{"name":"台北協會","url":"…/exec"}}}
+function siteCloudPick(json){
+  if(!UNIT)return {url:String(json?.url||"").trim(),name:"",missing:false};
+  const u=UNIT_BAD?null:json?.units?.[UNIT];
+  const url=String((typeof u==="string"?u:u?.url)||"").trim();
+  return {url,name:String(u?.name||"").trim(),missing:!url};
+}
 function siteCloud(){
   return siteCloudTask??=(async()=>{
     let url="";
-    if(!projection&&/^https?:$/.test(location.protocol))try{
+    if(UNIT_BAD)siteUnitMissing=true;
+    else if(!projection&&/^https?:$/.test(location.protocol))try{
       const res=await fetch(new URL("cloud.json",location.href)+"?t="+Date.now(),{cache:"no-store"});
-      const v=res.ok?String((await res.json()).url||"").trim():"";
-      if(/^https:\/\/script\.google\.com\/.+\/exec$/.test(v))url=v;
+      const pick=siteCloudPick(res.ok?await res.json():{});
+      siteUnitName=pick.name;siteUnitMissing=res.ok&&pick.missing;
+      if(/^https:\/\/script\.google\.com\/.+\/exec$/.test(pick.url))url=pick.url;
     }catch{}
-    siteCloudUrl=url;renderCloudShare();return url;
+    siteCloudUrl=url;renderUnit();renderCloudShare();return url;
   })();
+}
+// 網址有單位代碼時，在畫面上方顯示目前的單位；代碼沒有登記時提醒，不會連到其他單位的試算表
+function renderUnit(){
+  const box=$("unitBar");if(!box)return;
+  box.hidden=!UNIT||(STAGE_PAGE||projection)&&!siteUnitMissing;if(box.hidden)return;
+  box.classList.toggle("bad",siteUnitMissing);
+  box.textContent=siteUnitMissing
+    ?"⚠ 找不到單位代碼「"+UNIT+"」：請確認網址是否正確，或請系統管理者把這個代碼登記到 cloud.json。"
+    :"單位："+(siteUnitName?siteUnitName+"（"+UNIT+"）":UNIT);
 }
 function askCloudPassword(url,opt={}){
   return new Promise(resolve=>{
@@ -856,7 +880,7 @@ const viewer={savedAt:0,time:0,error:"",busy:false,claimed:false,fails:0};
 async function viewerPoll(){
   if(!VIEWER||viewer.busy||document.hidden)return;
   const url=await siteCloud();
-  if(!url){viewer.error="網站尚未設定試算表（cloud.json）。";renderViewer();return;}
+  if(!url){viewer.error=siteUnitMissing?"找不到單位代碼「"+UNIT+"」，請確認網址。":"網站尚未設定試算表（cloud.json）。";renderViewer();return;}
   viewer.busy=true;
   try{
     // 剛開啟網址的第一次讀取：後台已「開放舞台開獎」且還沒有開獎電腦時，這台自動取得開獎權
@@ -887,7 +911,7 @@ function renderViewer(){
 }
 // 工作人員登入（觀看模式）：確認上傳密碼後，這台設備改為可以開獎
 async function viewerUnlock(){
-  const url=await siteCloud();if(!url){note("網站尚未設定試算表（cloud.json），無法開獎。");return;}
+  const url=await siteCloud();if(!url){note(siteUnitMissing?"找不到單位代碼「"+UNIT+"」，無法開獎。":"網站尚未設定試算表（cloud.json），無法開獎。");return;}
   const ok=await askCloudPassword(url,{title:"工作人員登入",ok:"登入",text:"登入後這台設備就成為開獎電腦（取代目前的開獎電腦），現場開獎不會再出現任何視窗。後台可隨時更換或關閉。",verifyOnly:true,cancel:"取消"});
   if(!ok)return;
   try{localStorage.setItem(CONNECT_KEY,JSON.stringify(ok));}catch{}
@@ -1530,6 +1554,7 @@ function setup(){
   $("cloudFile").onclick=downloadCloudFile;$("cloudLink").onclick=copyCloudLink;$("stageLink").onclick=copyStageLink;
   $("stageOpen").onclick=()=>stageGate("open");$("stageReset").onclick=()=>stageGate("reset");$("stageClose").onclick=()=>stageGate("close");
   $("siteCloudLoad").onclick=()=>offerSiteCloud(true);siteCloud();
+  $("openStage").href="stage.html"+UNIT_QS;renderUnit();
   // 改了號碼就清掉上一筆的結果，避免按到別的號碼的「確認領取」
   $("claimInput").oninput=()=>{if(!$("claimInput").value.trim())claimView();else $("claimResult").replaceChildren();};
   $("exportBranch").onclick=()=>download(Backup.writeXlsx([{name:"依分會中獎名單",rows:Backup.branchRows(state),widths:[12,14,12,10,28,12,7,9]}]),"分會中獎名單_"+stamp()+".xlsx",XLSX_TYPE);

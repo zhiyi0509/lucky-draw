@@ -347,3 +347,6 @@ textarea.multiline{resize:vertical;min-height:2.6em;font:inherit;line-height:1.4
 .gate-row.on{border-color:#9fd0ad;background:#eef8f0}
 .gate-row.off{border-color:#e8b9b4;background:#fdf1ef}
 .stage-gate.on{border-color:#d9b36a;background:#fffaf0}
+.unit-bar{margin:0;padding:8px 20px;background:#f4ead9;color:#6b4a1f;font-size:15px;line-height:1.6;text-align:center;border-bottom:1px solid #e3d2b3}
+.unit-bar.bad{background:#8a1f2b;color:#fff;border-color:#8a1f2b}
+.unit-bar[hidden]{display:none}
