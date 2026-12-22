@@ -350,3 +350,6 @@ textarea.multiline{resize:vertical;min-height:2.6em;font:inherit;line-height:1.4
 .unit-bar{margin:0;padding:8px 20px;background:#f4ead9;color:#6b4a1f;font-size:15px;line-height:1.6;text-align:center;border-bottom:1px solid #e3d2b3}
 .unit-bar.bad{background:#8a1f2b;color:#fff;border-color:#8a1f2b}
 .unit-bar[hidden]{display:none}
+.url-hint{margin:-4px 0 8px;padding:10px 12px;border-radius:10px;background:#fdeced;color:#7a1a22;font-size:14px;line-height:1.6;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.url-hint[hidden]{display:none}
+.url-hint button{padding:4px 12px;font-size:14px}

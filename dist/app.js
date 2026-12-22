@@ -722,8 +722,10 @@ const CLOUD_KEY=KEY+".cloud";
 function cloudMeta(){try{return {savedAt:0,dirty:false,...JSON.parse(localStorage.getItem(CLOUD_KEY))};}catch{return {savedAt:0,dirty:false};}}
 function setCloudMeta(patch){try{localStorage.setItem(CLOUD_KEY,JSON.stringify({...cloudMeta(),...patch}));}catch{}}
 async function cloudPost(url,body){
-  const res=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
-  const data=await res.json().catch(()=>{throw Error("Google 回應無法辨識，請確認網址與部署設定。");});
+  let res;
+  try{res=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});}
+  catch{throw Error(navigator.onLine===false?"這台電腦沒有連上網路。":"連不上這個 Apps Script 網址。請確認網址正確、部署作業沒有封存，且「誰可以存取」是「所有人」。");}
+  const data=await res.json().catch(()=>{throw Error("Google 沒有回傳摸彩資料。請確認網址正確、部署作業沒有封存，且「誰可以存取」是「所有人」。");});
   if(!data.ok&&!data.conflict&&!data.already)throw Error(data.error||"連線失敗");
   if(data.version)sync.version=data.version;
   return data;
@@ -808,6 +810,12 @@ function renderCloudShare(){
     else site.textContent=siteCloudUrl?"網站已設定試算表，可按「輸入密碼載入雲端資料」。":"";
   }
   $("siteCloudLoad").hidden=!(web&&!on&&siteCloudUrl);
+  urlHint();
+}
+// 輸入框的網址和 cloud.json 登記的不同時（例如還留著舊的部署作業網址），提醒並可一鍵改回
+function urlHint(){
+  const v=$("onlineUrl").value.trim();
+  $("onlineUrlHint").hidden=!(siteCloudUrl&&v&&v!==siteCloudUrl);
 }
 // 網站記住的試算表：GitHub Pages 上與 Lottery.html 同一層的 cloud.json（只放 Apps Script 網址，不放密碼）。
 // 新設備開啟網址時，只要輸入一次上傳密碼就會載入雲端活動資料，之後這台設備會記住。
@@ -1554,6 +1562,8 @@ function setup(){
   $("cloudFile").onclick=downloadCloudFile;$("cloudLink").onclick=copyCloudLink;$("stageLink").onclick=copyStageLink;
   $("stageOpen").onclick=()=>stageGate("open");$("stageReset").onclick=()=>stageGate("reset");$("stageClose").onclick=()=>stageGate("close");
   $("siteCloudLoad").onclick=()=>offerSiteCloud(true);siteCloud();
+  $("onlineUrl").addEventListener("input",urlHint);
+  $("onlineUrlFix").onclick=()=>{$("onlineUrl").value=siteCloudUrl;$("onlineUrl").dispatchEvent(new Event("input",{bubbles:true}));note("已改用網站登記的網址，請按「儲存並立即同步」。");};
   $("openStage").href="stage.html"+UNIT_QS;renderUnit();
   // 改了號碼就清掉上一筆的結果，避免按到別的號碼的「確認領取」
   $("claimInput").oninput=()=>{if(!$("claimInput").value.trim())claimView();else $("claimResult").replaceChildren();};

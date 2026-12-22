@@ -355,6 +355,9 @@ textarea.multiline{resize:vertical;min-height:2.6em;font:inherit;line-height:1.4
 .unit-bar{margin:0;padding:8px 20px;background:#f4ead9;color:#6b4a1f;font-size:15px;line-height:1.6;text-align:center;border-bottom:1px solid #e3d2b3}
 .unit-bar.bad{background:#8a1f2b;color:#fff;border-color:#8a1f2b}
 .unit-bar[hidden]{display:none}
+.url-hint{margin:-4px 0 8px;padding:10px 12px;border-radius:10px;background:#fdeced;color:#7a1a22;font-size:14px;line-height:1.6;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.url-hint[hidden]{display:none}
+.url-hint button{padding:4px 12px;font-size:14px}
 </style>
 </head><body>
 <header class="mast"><div class="brand"><span class="seal" data-logo aria-hidden="true">❀</span><div><strong data-brand>國際佛光會中華總會</strong><small data-event>2026 會員大會</small></div></div>
@@ -409,7 +412,7 @@ textarea.multiline{resize:vertical;min-height:2.6em;font:inherit;line-height:1.4
 <p class="health-line" id="autoStatus"></p><button class="solid" type="button" id="pickAuto">設定自動備份檔</button>
 <div class="prize-tools backup-tools"><button class="outline" type="button" id="exportBackup">另存一份備份</button><button class="outline" type="button" id="importBackup">從備份檔還原</button></div><input id="backupFile" type="file" accept=".xlsx" hidden></div>
 <form class="paper" id="onlineForm"><h2>雲端保存與線上查詢</h2><p>連結自己的 Google 試算表後，所有活動資料（設定、名單、中獎與領獎紀錄）會自動存到試算表，多台兌獎電腦也能即時同步。中獎時，查詢頁會顯示會議編號、獎品、姓名、分會與兌獎資訊。設定方式請見說明文件。</p>
-<label>Google Apps Script 網址<input id="onlineUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
+<label>Google Apps Script 網址<input id="onlineUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label><p class="url-hint" id="onlineUrlHint" hidden><span>這裡的網址和網站登記的試算表網址不同，可能是舊的或已封存的部署作業。</span><button type="button" class="outline" id="onlineUrlFix">改用網站登記的網址</button></p>
 <label>上傳密碼<input id="onlineToken" type="password" autocomplete="off"></label>
 <label>兌獎資訊（中獎時顯示在查詢頁，例如地點、時間、應攜帶的證件）<textarea id="onlineInfo" rows="3" maxlength="600" placeholder="例如：請於 12:00–14:00 攜帶摸彩券至一樓大廳兌獎區領獎"></textarea></label><label class="check-line"><input type="checkbox" id="onlineFullName"> 會員中獎查詢頁顯示完整姓名（未勾選時遮住中間的字，例如「王O明」；工作人員兌獎頁一律顯示完整姓名）</label>
 <p class="health-line" id="onlineStatus"></p><p class="health-line" id="siteCloud" hidden></p><button type="button" class="outline" id="siteCloudLoad" hidden>輸入密碼載入雲端資料</button><div class="prize-tools" id="cloudTools" hidden><button type="button" class="outline" id="cloudLoad">載入雲端資料</button><button type="button" class="text-button" id="cloudOverwrite">以這台電腦的資料覆蓋雲端</button></div><div class="prize-tools"><button class="solid">儲存並立即同步</button><a class="text-button" id="onlineOpen" target="_blank" rel="noopener" hidden>開啟查詢頁</a><a class="text-button" id="staffOpen" target="_blank" rel="noopener" hidden>開啟兌獎人員版查詢頁</a></div>
@@ -1071,7 +1074,7 @@ const VIEWER=STAGE_PAGE&&!(()=>{try{const d=JSON.parse(localStorage.getItem(STAG
 const KEY=VIEWER?BASE_KEY+".public":STAGE_PAGE?STAGE_STORE:BASE_KEY;
 const APP_VERSION="版本 2026-12-22・多單位";
 // 產生 Lottery.html 時會換成這一版的識別碼，網站版用來判斷網站上是否已有新版本
-const BUILD_ID="b97159fe3f40";
+const BUILD_ID="a5811982db66";
 // 單一檔案版（Lottery.html）在任何修改前先留一份原始內容，用來產生「已連結雲端」的專用檔。
 const PRISTINE=[...document.scripts].some(x=>x.src)?"":"<!doctype html>\n"+document.documentElement.outerHTML;
 // 其他設備免設定：專用檔內的 BLIA_CLOUD，或設定連結網址中的 #cloud=…
@@ -1774,8 +1777,10 @@ const CLOUD_KEY=KEY+".cloud";
 function cloudMeta(){try{return {savedAt:0,dirty:false,...JSON.parse(localStorage.getItem(CLOUD_KEY))};}catch{return {savedAt:0,dirty:false};}}
 function setCloudMeta(patch){try{localStorage.setItem(CLOUD_KEY,JSON.stringify({...cloudMeta(),...patch}));}catch{}}
 async function cloudPost(url,body){
-  const res=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
-  const data=await res.json().catch(()=>{throw Error("Google 回應無法辨識，請確認網址與部署設定。");});
+  let res;
+  try{res=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});}
+  catch{throw Error(navigator.onLine===false?"這台電腦沒有連上網路。":"連不上這個 Apps Script 網址。請確認網址正確、部署作業沒有封存，且「誰可以存取」是「所有人」。");}
+  const data=await res.json().catch(()=>{throw Error("Google 沒有回傳摸彩資料。請確認網址正確、部署作業沒有封存，且「誰可以存取」是「所有人」。");});
   if(!data.ok&&!data.conflict&&!data.already)throw Error(data.error||"連線失敗");
   if(data.version)sync.version=data.version;
   return data;
@@ -1860,6 +1865,12 @@ function renderCloudShare(){
     else site.textContent=siteCloudUrl?"網站已設定試算表，可按「輸入密碼載入雲端資料」。":"";
   }
   $("siteCloudLoad").hidden=!(web&&!on&&siteCloudUrl);
+  urlHint();
+}
+// 輸入框的網址和 cloud.json 登記的不同時（例如還留著舊的部署作業網址），提醒並可一鍵改回
+function urlHint(){
+  const v=$("onlineUrl").value.trim();
+  $("onlineUrlHint").hidden=!(siteCloudUrl&&v&&v!==siteCloudUrl);
 }
 // 網站記住的試算表：GitHub Pages 上與 Lottery.html 同一層的 cloud.json（只放 Apps Script 網址，不放密碼）。
 // 新設備開啟網址時，只要輸入一次上傳密碼就會載入雲端活動資料，之後這台設備會記住。
@@ -2606,6 +2617,8 @@ function setup(){
   $("cloudFile").onclick=downloadCloudFile;$("cloudLink").onclick=copyCloudLink;$("stageLink").onclick=copyStageLink;
   $("stageOpen").onclick=()=>stageGate("open");$("stageReset").onclick=()=>stageGate("reset");$("stageClose").onclick=()=>stageGate("close");
   $("siteCloudLoad").onclick=()=>offerSiteCloud(true);siteCloud();
+  $("onlineUrl").addEventListener("input",urlHint);
+  $("onlineUrlFix").onclick=()=>{$("onlineUrl").value=siteCloudUrl;$("onlineUrl").dispatchEvent(new Event("input",{bubbles:true}));note("已改用網站登記的網址，請按「儲存並立即同步」。");};
   $("openStage").href="stage.html"+UNIT_QS;renderUnit();
   // 改了號碼就清掉上一筆的結果，避免按到別的號碼的「確認領取」
   $("claimInput").oninput=()=>{if(!$("claimInput").value.trim())claimView();else $("claimResult").replaceChildren();};
