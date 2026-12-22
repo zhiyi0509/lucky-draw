@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>摸彩系統使用說明書</title>
+<meta name="description" content="摸彩系統的圖解使用說明書，給工作人員看：活動前的設定、活動當天的抽獎舞台開獎、中獎紀錄、電腦與手機兌獎，以及會員中獎查詢頁。每一步都附上系統的實際畫面和簡短說明，像一本快速上手手冊或操作指南。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#171012);--soft:light-dark(#fbf4ec,#231a1c);--card:light-dark(#ffffff,#2a2023);
+--ink:light-dark(#2a1a1a,#f6ece6);--mute:light-dark(#6e5a55,#c8b5ad);--line:light-dark(#ecdcd0,#3e3033);
+--red:#8b1c22;--red2:light-dark(#8b1c22,#e2676d);--gold:#d9a93f;--green:light-dark(#1f7a4a,#58c58b);--greenbg:light-dark(#e8f6ee,#183326);--warnbg:light-dark(#fdeced,#3a1c1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(32px,5vw,60px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1080px;margin:0 auto}
+h1,h2,h3{line-height:1.25;margin:0}
+h2{font-size:clamp(26px,4vw,36px);font-weight:900}
+h3{font-size:20px;font-weight:700}
+p{margin:.35em 0}
+.soft{background:var(--soft)}
+/* 封面 */
+.hero{background:var(--red);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(36px,6vw,64px))}
+.hero h1{font-size:clamp(34px,6vw,54px);font-weight:900;line-height:1.1}
+.hero .intro{font-size:clamp(17px,2.2vw,20px);opacity:.92;margin-top:10px;max-width:36em}
+.roles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:28px}
+.roles a{background:#fff;color:#2a1a1a;border-radius:18px;padding:16px;text-decoration:none;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 0 rgba(0,0,0,.18)}
+.roles svg{width:44px;height:44px}
+.roles b{font-size:18px}
+.roles small{color:#6e5a55;font-size:14px;line-height:1.5}
+.roles em{font-style:normal;font-size:13px;color:var(--red);font-weight:700}
+@media(max-width:760px){.roles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 章節 */
+.part{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.part .tag{background:var(--red);color:#fff;font-weight:900;border-radius:12px;padding:4px 14px;font-size:16px;flex:none}
+.lead{color:var(--mute);font-size:18px;margin-bottom:24px}
+.step{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr);gap:28px;align-items:start;padding:26px 0;border-top:2px solid var(--line)}
+.step:first-of-type{border-top:0}
+.step.phone{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.num{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--gold);color:#3b2600;font-weight:900;font-size:20px;margin-bottom:8px}
+.step h3{font-size:22px;margin-bottom:8px}
+ol.do{margin:10px 0 0;padding:0;list-style:none;counter-reset:d;display:grid;gap:8px}
+ol.do li{counter-increment:d;position:relative;padding-left:38px}
+ol.do li::before{content:counter(d);position:absolute;left:0;top:3px;width:26px;height:26px;border-radius:8px;background:var(--red);color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center}
+.note{margin-top:12px;border-radius:12px;padding:10px 14px;font-size:15px;line-height:1.6}
+.note.ok{background:var(--greenbg);border-left:5px solid var(--green)}
+.note.warn{background:var(--warnbg);border-left:5px solid var(--red2)}
+figure{margin:0}
+.shot{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line);box-shadow:0 10px 30px rgba(60,20,20,.12)}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px;text-align:center}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.phones{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.phones figure{width:min(220px,46%)}
+.phones .shot{border-radius:22px;border:6px solid light-dark(#2a1a1a,#444)}
+@media(max-width:760px){.step,.step.phone{grid-template-columns:1fr;gap:16px}}
+/* 問題 */
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}
+.faq div{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:18px}
+.faq h3{font-size:18px;margin-bottom:6px;color:var(--red2)}
+.faq p{color:var(--mute);font-size:16px}
+@media(max-width:760px){.faq{grid-template-columns:1fr}}
+.jump{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+.jump a{color:#fff;border:1.5px solid rgba(255,255,255,.55);border-radius:99px;padding:4px 14px;text-decoration:none;font-size:15px}
+.foot{text-align:center;color:var(--mute);font-size:14px}
+.foot .copy{margin-top:8px;font-weight:500;color:var(--ink)}
+b.k{background:light-dark(#fff1cf,#3b2f17);color:light-dark(#7a4d00,#f1cf86);border-radius:6px;padding:0 6px;font-weight:700}
+a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+/* 模擬畫面 */
+.mock{background:light-dark(#f3f3f5,#1d1d22);border-radius:14px;border:1px solid light-dark(#d9d9df,#33333b);overflow:hidden;font-size:14px;color:light-dark(#222,#e6e6ea);line-height:1.5}
+.mock .bar{display:flex;gap:6px;align-items:center;padding:8px 12px;background:light-dark(#e6e6ea,#2a2a31)}
+.mock .bar i{width:10px;height:10px;border-radius:50%;background:light-dark(#c8c8cf,#4a4a53)}
+.mock .bar span{margin-left:8px;color:light-dark(#555,#aaa);font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mock .body{padding:12px;display:grid;gap:8px}
+.mocks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mocks .cap{font-size:13px;font-weight:700;color:var(--red2);margin-bottom:4px}
+.menu{display:flex;gap:12px;flex-wrap:wrap;color:light-dark(#444,#bbb)}
+.menu .on{background:light-dark(#dfe8fb,#2c3a5a);color:light-dark(#174ea6,#a8c4ff);border-radius:6px;padding:0 8px;font-weight:700}
+.drop{background:light-dark(#fff,#2a2a31);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.15);padding:6px;max-width:180px;margin-left:30%}
+.drop div{padding:4px 10px;border-radius:6px}
+.hl{background:var(--gold);color:#3b2600;font-weight:700}
+.code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:light-dark(#fff,#15151a);border-radius:8px;padding:10px;overflow-x:auto;white-space:pre}
+.code .c{color:light-dark(#8a8a8a,#777)}
+.code mark{background:var(--gold);color:#3b2600;border-radius:4px;padding:1px 4px;font-weight:700}
+.files{display:grid;gap:4px}
+.files div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 10px;border-radius:6px;background:light-dark(#fff,#15151a)}
+.files .out{outline:3px solid var(--gold)}
+.field{display:flex;justify-content:space-between;gap:10px;align-items:center;background:light-dark(#fff,#15151a);border-radius:8px;padding:6px 10px;flex-wrap:wrap}
+.field b{background:var(--gold);color:#3b2600;border-radius:6px;padding:0 8px}
+.gbtn{justify-self:end;background:#1a73e8;color:#fff;border-radius:6px;padding:2px 14px;font-weight:700}
+.url{display:flex;gap:8px;align-items:center;background:light-dark(#fff,#15151a);border-radius:8px;padding:6px 10px}
+.url code{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px}
+.url code b{color:var(--red2)}
+.url span{background:#1a73e8;color:#fff;border-radius:6px;padding:1px 10px;font-weight:700;flex:none}
+@media(max-width:520px){.mocks{grid-template-columns:1fr}}
+.reg{margin:8px 0 18px;background:var(--card);border:3px solid var(--gold);border-radius:22px;padding:clamp(16px,3vw,26px)}
+.reg-head{display:flex;gap:16px;align-items:flex-start}
+.reg-head svg{width:52px;height:52px;flex:none}
+.reg-head h3{font-size:22px;color:var(--red2);margin-bottom:4px}
+.reg-sub{margin-top:20px;font-size:19px}
+.reg-p{color:var(--mute);font-size:16px}
+.reg-p.small{font-size:14px;margin-top:8px}
+.reg code,.urls code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;background:var(--soft);border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}
+.reg code b{color:var(--red2)}
+.scroll-x{overflow-x:auto;margin-top:10px}
+.urls{width:100%;border-collapse:collapse;font-size:15px}
+.urls th{text-align:left;background:var(--red);color:#fff;padding:8px 10px;font-weight:700}
+.urls td{border-bottom:1px solid var(--line);padding:9px 10px;vertical-align:top}
+.urls td:first-child{font-weight:700;white-space:nowrap}
+@media(max-width:600px){.urls thead{display:none}.urls tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.urls td{border:0;padding:3px 0}.urls td:first-child{color:var(--red2)}.urls td.t::before{content:"總會：";font-size:14px;color:var(--mute)}.urls td.u::before{content:"其他單位：";font-size:14px;color:var(--mute)}}
+.once{display:inline-block;background:var(--gold);color:#3b2600;border-radius:99px;padding:0 10px;font-size:13px;font-weight:700;margin-left:6px;vertical-align:middle}
+</style>
+<style>body{margin:0}img{max-width:100%}</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+ <symbol id="r-admin" viewBox="0 0 48 48"><rect x="4" y="8" width="40" height="27" rx="3" fill="#8b1c22"/><rect x="8" y="12" width="32" height="19" rx="1.5" fill="#fff"/><path d="M12 17h14M12 21h20M12 25h10" stroke="#d9a93f" stroke-width="2.4" stroke-linecap="round"/><path d="M18 41h12M24 35v6" stroke="#8b1c22" stroke-width="3" stroke-linecap="round"/></symbol>
+ <symbol id="r-stage" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#8b1c22"/><circle cx="17" cy="27" r="6" fill="#d9a93f"/><circle cx="29" cy="21" r="6" fill="#fff"/><circle cx="30" cy="32" r="5" fill="#f2c9a0"/></symbol>
+ <symbol id="r-claim" viewBox="0 0 48 48"><rect x="6" y="14" width="36" height="26" rx="3" fill="#d9a93f"/><rect x="21" y="14" width="6" height="26" fill="#8b1c22"/><path d="M24 14c-4-8-12-6-10-1 1 2 6 1 10 1zm0 0c4-8 12-6 10-1-1 2-6 1-10 1z" fill="#8b1c22"/></symbol>
+ <symbol id="r-member" viewBox="0 0 48 48"><rect x="13" y="3" width="22" height="42" rx="5" fill="#2a1a1a"/><rect x="16" y="8" width="16" height="30" rx="2" fill="#fff"/><path d="M19 22l4 4 7-8" stroke="#1f7a4a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+
+<header class="band hero">
+ <div class="wrap">
+  <h1>摸彩系統<br>使用說明書</h1>
+  <p class="intro">先找到您負責的工作，再看那一段就好。每一步都附上系統的實際畫面。</p>
+  <nav class="roles" aria-label="依工作分類">
+   <a href="#before"><svg><use href="#r-admin"/></svg><b>主控人員</b><small>建立試算表，設定獎項、號碼和名單</small><em>看第 1～5 步</em></a>
+   <a href="#draw"><svg><use href="#r-stage"/></svg><b>舞台人員</b><small>活動當天在台上開獎</small><em>看第 6～7 步</em></a>
+   <a href="#claim"><svg><use href="#r-claim"/></svg><b>兌獎人員</b><small>核對摸彩券、登記發獎</small><em>看第 8～9 步</em></a>
+   <a href="#member"><svg><use href="#r-member"/></svg><b>會員</b><small>用手機查詢有沒有中獎</small><em>看第 10 步</em></a>
+  </nav>
+ </div>
+</header>
+
+<section class="band" id="before">
+ <div class="wrap">
+  <div class="part"><span class="tag">活動前</span><h2>準備工作</h2></div>
+  <p class="lead">由主控人員完成。第 1、2 步只要做一次，之後改好的資料都會自動存到雲端試算表。</p>
+
+  <div class="step">
+   <div><span class="num">1</span><h3>建立 Google 試算表<span class="once">只做一次</span></h3>
+    <p>活動資料、中獎和領獎紀錄都存在這份試算表。請先向系統管理者拿 <b>Code.gs</b> 和 <b>Lookup.html</b> 兩個檔案。</p>
+    <ol class="do">
+     <li>登入 Google，建立一份空白試算表，例如「2026 會員大會摸彩」。</li>
+     <li>按上方選單「<b class="k">擴充功能</b> → <b class="k">Apps Script</b>」。</li>
+     <li>刪掉原本的內容，貼上 Code.gs。<b>把第一行引號裡的字改成您自己的上傳密碼</b>。</li>
+     <li>按左邊「檔案」旁的「＋ → HTML」，名稱打 <b>Lookup</b>，貼上 Lookup.html，按儲存。</li>
+     <li>按右上角「<b class="k">部署</b> → 新增部署作業」：類型選「網頁應用程式」、執行身分選「我」、誰可以存取選「<b>所有人</b>」，按「部署」並授權。</li>
+     <li>複製結尾是 <b>/exec</b> 的網址，下一步會用到。</li>
+    </ol>
+    <div class="note warn">上傳密碼請自己決定，不要用 Google 帳號的密碼，也不要給不相關的人。</div>
+   </div>
+   <div class="mocks" aria-label="Google 試算表操作示意圖">
+    <div><div class="cap">② 擴充功能 → Apps Script</div><div class="mock"><div class="bar"><i></i><i></i><i></i><span>2026 會員大會摸彩</span></div><div class="body"><div class="menu"><span>檔案</span><span>編輯</span><span>資料</span><span class="on">擴充功能</span></div><div class="drop"><div>外掛程式</div><div class="hl">Apps Script</div></div></div></div></div>
+    <div><div class="cap">③ 第一行改成您的密碼</div><div class="mock"><div class="bar"><i></i><i></i><i></i><span>程式碼.gs</span></div><div class="body"><div class="code"><span class="c">/** 摸彩線上中獎查詢 */</span>
+const TOKEN = "<mark>您的密碼</mark>";
+<span class="c">…下面不要改</span></div></div></div></div>
+    <div><div class="cap">④ 新增 Lookup 檔案</div><div class="mock"><div class="bar"><i></i><i></i><i></i><span>Apps Script</span></div><div class="body"><div class="files"><div><b>檔案</b><b>＋</b></div><div>程式碼.gs</div><div class="out">Lookup.html</div></div></div></div></div>
+    <div><div class="cap">⑤ 部署設定</div><div class="mock"><div class="bar"><i></i><i></i><i></i><span>新增部署作業</span></div><div class="body"><div class="field">類型 <b>網頁應用程式</b></div><div class="field">執行身分 <b>我</b></div><div class="field">誰可以存取 <b>所有人</b></div><span class="gbtn">部署</span></div></div></div>
+    <div style="grid-column:1/-1"><div class="cap">⑥ 複製網址</div><div class="mock"><div class="body"><div class="url"><code>https://script.google.com/macros/s/AKfy…/<b>exec</b></code><span>複製</span></div></div></div></div>
+   </div>
+  </div>
+
+  <div class="step">
+   <div><span class="num">2</span><h3>把試算表連到後台<span class="once">只做一次</span></h3>
+    <p>打開工作人員後台，點「<b class="k">活動設定</b>」，往下找到「雲端保存與線上查詢」。</p>
+    <ol class="do">
+     <li>「Google Apps Script 網址」貼上第 1 步複製的網址。</li>
+     <li>「上傳密碼」填您在 Code.gs 第一行設定的密碼。</li>
+     <li>「兌獎資訊」填領獎地點和時間，中獎的會員會看到。</li>
+     <li>按「<b class="k">儲存並立即同步</b>」，看到綠點「雲端已同步」就完成了。</li>
+    </ol>
+    <div class="note ok">連好之後，按「開啟查詢頁」就是會員中獎查詢頁，可以拿這個網址做 QR Code。</div>
+   </div>
+   <figure><img class="shot" src="img/cloud_form.jpg" alt="雲端保存與線上查詢：網址、上傳密碼、兌獎資訊與儲存按鈕" loading="lazy" style="max-width:400px;margin:auto"><figcaption>雲端保存與線上查詢</figcaption></figure>
+  </div>
+
+  <div class="reg">
+   <div class="reg-head"><svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#d9a93f"/><path d="M12 23l24-10-7 23-5-8z" fill="#fff"/><path d="M24 28l12-15" stroke="#b07f1c" stroke-width="2"/></svg>
+    <div><h3>重要：把網址交給系統管理者登記</h3>
+    <p>系統管理者要把第 1 步的 <b>/exec 網址</b>登記到網站的 <b>cloud.json</b>，其他電腦打開後台時才會自動找到這份試算表，只要輸入密碼就能載入資料。請用 LINE 或 Email 傳給系統管理者：<b>單位名稱</b>和 <b>/exec 網址</b>。<b>不要傳密碼。</b></p></div>
+   </div>
+   <h3 class="reg-sub">登記好之後，各單位的網址長這樣</h3>
+   <p class="reg-p">總會的網址後面不加東西；其他單位在後面加上自己的<b>單位代碼</b>（由系統管理者提供，例如 <code>foguang</code>）。</p>
+   <div class="scroll-x"><table class="urls">
+    <thead><tr><th>用途</th><th>總會</th><th>其他單位（以佛光道場 foguang 為例）</th></tr></thead>
+    <tbody>
+     <tr><td>工作人員後台</td><td class="t"><code>…/lucky-draw/Lottery.html</code></td><td class="u"><code>…/lucky-draw/Lottery.html<b>?unit=foguang</b></code></td></tr>
+     <tr><td>抽獎舞台</td><td class="t"><code>…/lucky-draw/stage.html</code></td><td class="u"><code>…/lucky-draw/stage.html<b>?unit=foguang</b></code></td></tr>
+     <tr><td>會員中獎查詢</td><td colspan="2">各單位自己的 Apps Script 網址：<code>https://script.google.com/macros/s/…/exec</code>（不用加代碼）</td></tr>
+     <tr><td>工作人員兌獎</td><td colspan="2">同上，後面加 <code><b>?staff=1</b></code>：<code>https://script.google.com/macros/s/…/exec<b>?staff=1</b></code></td></tr>
+    </tbody>
+   </table></div>
+   <p class="reg-p small">「…」的完整開頭是 <code>https://zhiyi0509.github.io</code>。後台上方會顯示「單位：佛光道場（foguang）」，可以確認沒有開錯單位。代碼打錯時會出現紅色「找不到單位代碼」。</p>
+  </div>
+
+  <div class="step">
+   <div><span class="num">3</span><h3>設定活動與獎項</h3>
+    <p>打開工作人員後台，點上方「<b class="k">活動設定</b>」。</p>
+    <ol class="do">
+     <li>左邊：填主標題、活動名稱，可換 Logo，按「儲存系統主題」。</li>
+     <li>右邊：在「選擇編輯的獎項」選一個獎項，填獎品名稱、贊助者、名額，按儲存。</li>
+     <li>獎項很多時，按「匯入獎項清單」用 Excel 一次匯入。</li>
+    </ol>
+   </div>
+   <figure><img class="shot" src="img/settings_top.jpg" alt="活動設定畫面：左邊是主標題與 Logo，右邊是獎項與抽法" loading="lazy"><figcaption>活動設定：左邊是主題，右邊是獎項</figcaption></figure>
+  </div>
+
+  <div class="step">
+   <div><span class="num">4</span><h3>輸入摸彩號碼與名單</h3>
+    <ol class="do">
+     <li>在「參加摸彩號碼」輸入實際發出的號碼，例如 <b class="k">TW00001-TW00500</b>，按「儲存號碼池」。</li>
+     <li>在下方「參加名單」匯入 Excel，欄位是<b class="k">摸彩號碼</b>、姓名、分會，中獎時就會顯示姓名。</li>
+     <li>沒有分會的人，分會欄空白就好；整份都沒有分會，也可以不放這一欄。</li>
+    </ol>
+    <div class="note ok">摸彩號碼就是摸彩券上的號碼（例如會議編號 TW00198）。舞台上只顯示後幾碼（例如 198），系統會自動決定位數。</div>
+   </div>
+   <figure><img class="shot" src="img/settings_pool.jpg" alt="參加摸彩號碼設定區" loading="lazy" style="max-width:460px;margin:auto"><figcaption>參加摸彩號碼</figcaption></figure>
+  </div>
+
+  <div class="step">
+   <div><span class="num">5</span><h3>開放設定：查詢、兌獎、舞台</h3>
+    <p>在「活動設定 → 雲端保存與線上查詢」最下方。按一下就生效。</p>
+    <ol class="do">
+     <li><b>會員中獎查詢</b>：活動前先「暫停查詢」，開完獎再「開放查詢」。</li>
+     <li><b>工作人員兌獎</b>：開始兌獎時「開放兌獎」。</li>
+     <li><b>抽獎舞台開獎</b>：活動開始前按「開放舞台開獎」，再到舞台電腦打開抽獎舞台網址，那台就能開獎。</li>
+    </ol>
+    <div class="note warn">想讓別人查不到時，用這裡的開關。<b>不要封存 Apps Script，也不要改存取權限</b>，否則整個系統都會斷線。</div>
+   </div>
+   <figure><img class="shot" src="img/switch_panel.jpg" alt="開放設定的三個開關" loading="lazy" style="max-width:380px;margin:auto"><figcaption>綠色＝開放中，紅色＝暫停中</figcaption></figure>
+  </div>
+ </div>
+</section>
+
+<section class="band soft" id="draw">
+ <div class="wrap">
+  <div class="part"><span class="tag">活動當天</span><h2>舞台開獎</h2></div>
+  <p class="lead">在舞台電腦打開抽獎舞台網址，接上投影機。上方顯示「✓ 這台是開獎電腦」才能開獎。</p>
+
+  <div class="step">
+   <div><span class="num">6</span><h3>選獎項，按「千喜萬福」</h3>
+    <ol class="do">
+     <li>在右邊「摸彩獎項」點要抽的獎項。</li>
+     <li>在下方「本輪名額」填這一輪要抽幾位。</li>
+     <li>按中間金色的「<b class="k">千喜萬福</b>」，球開始轉動，幾秒後顯示中獎號碼。</li>
+    </ol>
+    <div class="note ok">開出的號碼自動存檔，不會重複中獎。</div>
+    <div class="note warn">中獎人不在場：在下方「中獎人未到場」輸入號碼，按「作廢並立即補抽」。</div>
+   </div>
+   <div class="pair">
+    <figure><img class="shot" src="img/stage_ready.jpg" alt="開獎前的抽獎舞台" loading="lazy"><figcaption>開獎前</figcaption></figure>
+    <figure><img class="shot" src="img/stage_result.jpg" alt="開出 5 個中獎號碼的抽獎舞台" loading="lazy"><figcaption>開獎後：顯示中獎號碼</figcaption></figure>
+   </div>
+  </div>
+
+  <div class="step">
+   <div><span class="num">7</span><h3>查看中獎紀錄</h3>
+    <p>在後台點「<b class="k">中獎紀錄</b>」，可以看到每一輪開出的號碼。</p>
+    <ol class="do">
+     <li>在搜尋框輸入號碼，可以查某個號碼有沒有中獎。</li>
+     <li>按右上角「下載 CSV」，用 Excel 打開存檔。</li>
+    </ol>
+   </div>
+   <figure><img class="shot" src="img/history.jpg" alt="中獎紀錄畫面" loading="lazy"><figcaption>中獎紀錄</figcaption></figure>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="claim">
+ <div class="wrap">
+  <div class="part"><span class="tag">兌獎</span><h2>核對與發獎</h2></div>
+  <p class="lead">電腦和手機都可以兌獎，紀錄會同步。<b>每次都要先查詢、核對，再按領獎。</b></p>
+
+  <div class="step">
+   <div><span class="num">8</span><h3>用電腦兌獎</h3>
+    <p>在後台點「<b class="k">兌獎核對</b>」，第一次先在右上角填「本櫃台名稱」，例如「兌獎 1」。</p>
+    <ol class="do">
+     <li>輸入摸彩券上的號碼（只打數字也可以），按「查詢」。</li>
+     <li>核對畫面上的號碼、姓名和獎品，和摸彩券一樣才按「<b class="k">確認領取</b>」。</li>
+     <li>出現綠色「已登記領取，請發獎」，把獎品交給會員。</li>
+    </ol>
+    <div class="note warn">按錯了：按「登記錯了，取消這筆」。</div>
+   </div>
+   <div class="pair">
+    <figure><img class="shot" src="img/claim_check.jpg" alt="兌獎核對：查詢後顯示中獎內容與確認領取按鈕" loading="lazy"><figcaption>① 查詢後先核對</figcaption></figure>
+    <figure><img class="shot" src="img/claim_done.jpg" alt="兌獎核對：已登記領取，請發獎" loading="lazy"><figcaption>② 確認後發獎</figcaption></figure>
+   </div>
+  </div>
+
+  <div class="step phone">
+   <div><span class="num">9</span><h3>用手機兌獎</h3>
+    <p>打開「工作人員兌獎」網址（主控人員會提供）。</p>
+    <ol class="do">
+     <li>第一次使用：輸入兌獎密碼和櫃台名稱，例如「手機 1」，手機會記住。</li>
+     <li>輸入號碼，按「查詢」。畫面顯示姓名、分會和獎品。</li>
+     <li>核對無誤，按綠色「<b class="k">確認領獎</b>」。號碼不對就按「號碼不對，重新輸入」。</li>
+     <li>出現「✓ 已領獎，請發獎」，紀錄自動存到後台。</li>
+    </ol>
+    <div class="note warn">已領過的號碼會用紅字顯示領取時間和櫃台，請不要再發獎。</div>
+   </div>
+   <div class="phones">
+    <figure><img class="shot" src="img/staff_check.jpg" alt="手機兌獎：查詢後顯示中獎內容與確認領獎按鈕" loading="lazy"><figcaption>① 查詢、核對</figcaption></figure>
+    <figure><img class="shot" src="img/staff_done.jpg" alt="手機兌獎：已領獎，請發獎" loading="lazy"><figcaption>② 已領獎</figcaption></figure>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band soft" id="member">
+ <div class="wrap">
+  <div class="part"><span class="tag">會員</span><h2>查詢有沒有中獎</h2></div>
+  <div class="step phone">
+   <div><span class="num">10</span><h3>掃 QR Code，輸入號碼</h3>
+    <ol class="do">
+     <li>用手機掃現場海報上的 QR Code。</li>
+     <li>輸入摸彩券上的號碼（只打數字也可以），按「查詢」。</li>
+     <li>中獎會顯示獎品和兌獎地點；沒中獎會顯示「未中獎」。</li>
+    </ol>
+    <div class="note ok">為了保護個資，姓名中間的字會遮住，例如「王O明」。</div>
+    <div class="note warn">畫面顯示「中獎查詢尚未開放」：表示還沒開放，請等現場公告後再重新整理。</div>
+   </div>
+   <div class="phones">
+    <figure><img class="shot" src="img/member_win.jpg" alt="會員查詢：恭喜中獎" loading="lazy"><figcaption>中獎</figcaption></figure>
+    <figure><img class="shot" src="img/member_lose.jpg" alt="會員查詢：未中獎" loading="lazy"><figcaption>未中獎</figcaption></figure>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>遇到問題時</h2>
+  <div class="faq">
+   <div><h3>出現「無法連線」或 Failed to fetch</h3><p>先確認電腦有網路。若「Google Apps Script 網址」欄下方有粉紅色提醒，按「改用網站登記的網址」，再按「儲存並立即同步」。</p></div>
+   <div><h3>舞台電腦不能開獎</h3><p>上方沒有「✓ 這台是開獎電腦」。請主控人員在「開放設定」按「開放舞台開獎」，再把舞台頁面重新整理。</p></div>
+   <div><h3>兌獎登記錯了</h3><p>用電腦打開「兌獎核對」，查詢那個號碼，按「登記錯了，取消這筆」。手機頁面不能取消。</p></div>
+   <div><h3>換了一台電腦</h3><p>打開同一個後台網址，輸入上傳密碼，資料就會從雲端載入。</p></div>
+  </div>
+ </div>
+</section>
+
+<footer class="band soft foot"><div class="wrap">畫面中的號碼與姓名都是示範資料。<p class="copy">版權 © 屬國際佛光會中華總會-S.ZhiYi</p></div></footer>
+
+</body>
+</html>
