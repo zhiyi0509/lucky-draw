@@ -12,6 +12,12 @@ test("新單位從全空白開始",()=>{
  const s=L.initial({blank:true});assert.equal(s.prizes.length,0);assert.equal(s.pool.length,0);assert.equal(s.roster.length,0);assert.equal(s.history.length,0);assert.notEqual(s.brand.title,L.defaultBrand.title);
  L.setPool(s,"1-10");assert.throws(()=>L.draw(s));
 });
+test("舊版帶入的總會預設資料可換成全空白；動過就不換",()=>{
+ const s=L.initial();assert.ok(L.untouchedDefault(s));L.blankOut(s);assert.equal(s.prizes.length,0);assert.ok(!L.untouchedDefault(s));
+ const t=L.initial();t.brand.title="佛光道場";assert.ok(!L.untouchedDefault(t));
+ const u=L.initial();L.setPool(u,"1-5");assert.ok(!L.untouchedDefault(u));
+ const v=L.initial();v.prizes[0].name="腳踏車";assert.ok(!L.untouchedDefault(v));
+});
 test("解析非連號、全形數字、前置零與重疊區間",()=>{
  assert.deepEqual(L.parseNumbers("０００１-003、8, 11"),["0001","0002","0003","8","11"]);
  for(const value of ["0","3-1","1-3,2","1.5","1-100001","TW1-MY3","TW01,tw1","T-W1"])assert.throws(()=>L.parseNumbers(value));
