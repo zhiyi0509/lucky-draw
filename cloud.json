@@ -1,3 +1,7 @@
 {
-  "url": "https://script.google.com/macros/s/AKfycbzRerTJktQCCOTq2hqw8s_g_AqBykjpo_MG8_u1KVpbqq4qiacPtiKY5veCDYOa_-tn7A/exec"
+  "url": "https://script.google.com/macros/s/AKfycbzRerTJktQCCOTq2hqw8s_g_AqBykjpo_MG8_u1KVpbqq4qiacPtiKY5veCDYOa_-tn7A/exec",
+  "units": {
+    "foguang":    { "name": "佛光道場", "url": "https://script.google.com/macros/s/AKfycbwGzIJ2v0rTl1BtWGvpCPMw_ULQYdChUo70NgqQ-ZC5Ptft0AA-k7s8v3mj_uK7OnzJ/exec" }
+  }
+
 }
