@@ -72,7 +72,7 @@
 <? } ?>
     <label for="n">請輸入摸彩券上的號碼</label>
     <input id="n" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="20" placeholder="例如 <?= sample ?>">
-    <p class="tip">可輸入完整會議編號（例如 <?= sample ?>），或只輸入後面的數字</p>
+    <p class="tip">可輸入完整摸彩號碼（例如 <?= sample ?>），或只輸入後面的數字</p>
     <button id="b">查　詢</button>
   </form>
   <div id="result" role="status" aria-live="polite"></div>
@@ -98,13 +98,13 @@
   function render(r){
     if(r.error){show("err",esc(r.error));if(STAFF)beep(false);return;}
     const who=r.name||r.branch?'<div class="who">'+esc(r.name||"")+(r.branch?'<span>'+esc(r.branch)+'</span>':'')+'</div>':'';
-    const head='<div>會議編號</div><div class="num">'+esc(r.number)+'</div>'+who;
+    const head='<div>摸彩號碼</div><div class="num">'+esc(r.number)+'</div>'+who;
     if(!r.prize){show("none",head+'<div>目前尚未中獎</div><div class="hint">'+(STAFF?'此號碼沒有中獎紀錄，不可領獎':'抽獎持續進行中，請稍後再查詢')+'</div>');if(STAFF)beep(false);return;}
     if(!r.staff){
       const info=r.info?'<div class="info"><b>兌獎資訊</b>'+esc(r.info)+'</div>':'';
       if(r.justClaimed){show("done",head+'<div class="ok">✓ 完成領獎</div><div class="big">'+esc(r.prize)+'</div><div class="hint">已登記，謝謝您！</div>');return;}
       if(r.claimed){show("done",head+'<div class="ok">✓ 已於 '+clock(r.claimed[0])+' 完成領獎</div><div class="big">'+esc(r.prize)+'</div>');return;}
-      show("win",head+'<div>🎉 恭喜中獎！</div><div class="big">'+esc(r.prize)+'</div><div class="hint">請核對會議編號，攜帶摸彩券到兌獎區領獎</div>'+info+
+      show("win",head+'<div>🎉 恭喜中獎！</div><div class="big">'+esc(r.prize)+'</div><div class="hint">請核對摸彩號碼，攜帶摸彩券到兌獎區領獎</div>'+info+
         '<button type="button" class="claim" id="claimBtn">完成領獎</button><div class="hint">領到獎品後再按，登記後無法取消</div>');
       $("claimBtn").onclick=()=>{if(confirm("確認已領到「"+r.prize+"」嗎？\n按下後會登記為已領獎，無法取消。"))run("memberClaim",r.number);};
       return;

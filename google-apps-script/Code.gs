@@ -13,7 +13,7 @@ const STATE_CHUNK = 40000;       // 每格最多 5 萬字，分段存放
 const CLAIM_SHEET = "領獎紀錄";   // 多台兌獎電腦共用，每次領取或取消新增一列
 const LOG_SHEET = "開獎紀錄";     // 每輪開獎結果，方便直接查看
 const VIEW_SHEETS = ["獎項設定", "參加名單"];   // 摸彩系統的設定，方便在試算表直接查看（修改請在摸彩系統）
-const VERSION = 10;
+const VERSION = 11;
 
 // 查詢頁。網址加上 ?staff=1 為兌獎人員版：輸入上傳密碼後可直接登記領取（不能取消）。
 function doGet(e) {
@@ -31,7 +31,7 @@ function doGet(e) {
     .addMetaTag("viewport", "width=device-width, initial-scale=1");
 }
 
-// 會議編號一律以大寫、半形比對，查詢頁必須輸入完整編號。
+// 摸彩號碼一律以大寫、半形比對，查詢頁必須輸入完整編號。
 function normalize(text) {
   return String(text || "").normalize("NFKC").replace(/\s+/g, "").toUpperCase();
 }
@@ -42,7 +42,7 @@ function bucket(code) {
 }
 
 // 主控電腦每次變更後上傳：
-// 1. 查詢頁用的號碼池編號與中獎名單（只有會議編號與獎品，沒有個資）。
+// 1. 查詢頁用的號碼池編號與中獎名單（只有摸彩號碼與獎品，沒有個資）。
 // 2. 完整活動資料，存在隱藏的「系統資料」工作表，只有知道上傳密碼的設備能讀取，換設備時自動載入。
 function doPost(e) {
   let data;
@@ -55,7 +55,7 @@ function doPost(e) {
   if (data.action === "load") return reply(loadState(Number(data.since || 0), data.token !== TOKEN));
   if (data.action === "claims") return reply({ ok: true, claims: claimMapCached(), version: VERSION });
   if (data.action === "claim") return reply(recordClaim(data));
-  // [會議編號, 獎品, 姓名, 分會]：查詢頁中獎時顯示姓名與分會
+  // [摸彩號碼, 獎品, 姓名, 分會]：查詢頁中獎時顯示姓名與分會
   const winners = (data.winners || []).map(w => [normalize(w[0]), String(w[1] || ""), String(w[2] || "").slice(0, 40), String(w[3] || "").slice(0, 40)]).filter(w => w[0]);
   const codes = [...new Set((data.codes || []).map(normalize).filter(Boolean).concat(winners.map(w => w[0])))];
   const lock = LockService.getScriptLock();
@@ -70,14 +70,14 @@ function doPost(e) {
       savedAt = Math.max(Date.now(), current + 1);
       saveState(data.state, savedAt);
     }
-    writeSheet(SHEET_NAME, [["會議編號", "獎品", "姓名", "分會"]].concat(winners));
-    writeSheet(CODES_SHEET, [["會議編號"]].concat(codes.map(c => [c])));
+    writeSheet(SHEET_NAME, [["摸彩號碼", "獎品", "姓名", "分會"]].concat(winners));
+    writeSheet(CODES_SHEET, [["摸彩號碼"]].concat(codes.map(c => [c])));
     // 獎項設定、參加名單：內容有變動時，摸彩系統才會送來
     if (data.tables) VIEW_SHEETS.forEach(name => {
       const rows = data.tables[name];
       if (Array.isArray(rows) && rows.length) writeSheet(name, tableRows(rows));
     });
-    if (Array.isArray(data.log)) writeSheet(LOG_SHEET, [["輪次", "時間", "獎項", "贊助者", "會議編號", "狀態"]].concat(data.log.map(row => [0, 1, 2, 3, 4, 5].map(i => String(row[i] == null ? "" : row[i])))));
+    if (Array.isArray(data.log)) writeSheet(LOG_SHEET, [["輪次", "時間", "獎項", "贊助者", "摸彩號碼", "狀態"]].concat(data.log.map(row => [0, 1, 2, 3, 4, 5].map(i => String(row[i] == null ? "" : row[i])))));
     props.setProperty("TITLE", String(data.title || "").slice(0, 120));
     props.setProperty("INFO", String(data.info || "").slice(0, 600));
     props.setProperty("NAME_FULL", data.fullName ? "1" : "");
@@ -229,7 +229,7 @@ function saveClaimCache(map) {
 }
 function recordClaim(data) {
   const code = normalize(data.code), station = String(data.station || "").slice(0, 30), undo = !!data.undo;
-  if (!code) return { ok: false, error: "缺少會議編號" };
+  if (!code) return { ok: false, error: "缺少摸彩號碼" };
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -239,7 +239,7 @@ function recordClaim(data) {
     if (undo && !map[code]) return { ok: true, claims: map, version: VERSION };
     const book = SpreadsheetApp.getActiveSpreadsheet();
     let sheet = book.getSheetByName(CLAIM_SHEET);
-    if (!sheet) { sheet = book.insertSheet(CLAIM_SHEET); sheet.appendRow(["時間", "會議編號", "動作", "櫃台"]); }
+    if (!sheet) { sheet = book.insertSheet(CLAIM_SHEET); sheet.appendRow(["時間", "摸彩號碼", "動作", "櫃台"]); }
     const now = new Date();
     sheet.appendRow([now, code, undo ? "取消" : "領取", station]);
     map[code] = undo ? null : [now.getTime(), station];
@@ -307,8 +307,8 @@ function loadAll() {
   return keys.reduce((all, k) => Object.assign(all, JSON.parse(got[k] || "{}")), {});
 }
 
-// 與摸彩系統相同的比對方式：號碼池可以是含英文字母的會議編號，也可以只用後幾碼；
-// 參與者可輸入完整會議編號或後幾碼，只輸入部分號碼時必須只對得上一個號碼。
+// 與摸彩系統相同的比對方式：號碼池可以是含英文字母的摸彩號碼，也可以只用後幾碼；
+// 參與者可輸入完整摸彩號碼或後幾碼，只輸入部分號碼時必須只對得上一個號碼。
 function parseCode(text) {
   const m = /^([A-Z]*)(\d{1,9})$/.exec(normalize(text));
   return m ? { prefix: m[1], digits: m[2], value: Number(m[2]) } : null;
@@ -331,21 +331,21 @@ function matchCode(codes, text) {
   return { code: hits.length ? hits[0][0] : null };
 }
 
-// 查詢頁呼叫：可輸入完整會議編號或後幾碼，只回傳會議編號與獎品（中獎時附上兌獎資訊）。
+// 查詢頁呼叫：可輸入完整摸彩號碼或後幾碼，只回傳摸彩號碼與獎品（中獎時附上兌獎資訊）。
 function lookup(input, key) {
   const code = normalize(input);
   const props = PropertiesService.getScriptProperties();
   const sample = props.getProperty("SAMPLE") || "TW00001";
   if (!key && props.getProperty("LOOKUP_OFF") === "1") return { error: "中獎查詢尚未開放，請留意現場公告。", closed: true };
   if (key && props.getProperty("STAFF_OFF") === "1") return { error: "工作人員兌獎目前暫停，請洽主控台。", closed: true };
-  if (!code) return { error: "請輸入摸彩券上的會議編號，例如 " + sample };
+  if (!code) return { error: "請輸入摸彩券上的摸彩號碼，例如 " + sample };
   let part = loadPart(code), found = Object.prototype.hasOwnProperty.call(part, code) ? code : null;
   if (!found) {
     part = loadAll();
     const m = matchCode(Object.keys(part), code);
-    if (m.error === "format") return { error: "請輸入摸彩券上的會議編號，例如 " + sample };
+    if (m.error === "format") return { error: "請輸入摸彩券上的摸彩號碼，例如 " + sample };
     if (m.error === "partial") return { error: "有 " + m.count + " 個號碼的末 " + m.digits.length + " 碼都是 " + m.digits + "，請輸入摸彩券上完整的號碼，例如 " + sample };
-    if (m.error === "many") return { error: "有多個編號符合「" + code + "」，請輸入含英文字母的完整會議編號，例如 " + sample };
+    if (m.error === "many") return { error: "有多個編號符合「" + code + "」，請輸入含英文字母的完整摸彩號碼，例如 " + sample };
     found = m.code;
   }
   if (!found) return { error: "查無此號碼「" + code + "」。請確認摸彩券上的號碼，例如 " + sample };
