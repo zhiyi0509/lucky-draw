@@ -158,12 +158,10 @@ const Backup = (() => {
   function rosterFromRows(rows){
     const norm=v=>String(v??"").normalize("NFKC").trim();
     const headerAt=rows.findIndex(r=>r.some(v=>/號碼|券號|編號/.test(norm(v))));
-    if(headerAt<0)throw Error("找不到「摸彩號碼」欄位。第一列請填欄位名稱：摸彩號碼、姓名、分會（督導區、分會可省略）。");
+    if(headerAt<0)throw Error("找不到「摸彩號碼」欄位。第一列請填欄位名稱，至少要有「摸彩號碼」；姓名、督導區、分會可省略。");
     const header=rows[headerAt].map(norm),col={};
     for(const [key,rule] of headerRules)col[key]=header.findIndex(h=>rule.test(h));
-    // 督導區、分會可以沒有這一欄，或內容空白
-    const missing=headerRules.filter(([key])=>col[key]<0&&key!=="district"&&key!=="branch").map(h=>h[2]);
-    if(missing.length)throw Error("名單缺少欄位："+missing.join("、")+"。");
+    // 只有摸彩號碼必填；姓名、督導區、分會可以沒有這一欄，或內容空白
     const people=[],seen=new Map();
     rows.slice(headerAt+1).forEach((r,i)=>{
       const line=headerAt+i+2,raw=norm(r[col.number]).toUpperCase();
@@ -173,7 +171,7 @@ const Backup = (() => {
       const number=raw,k=L.key(raw);
       if(seen.has(k))throw Error("摸彩號碼 "+raw+" 重複（第 "+seen.get(k)[0]+" 列與第 "+line+" 列）。");
       seen.set(k,[line]);
-      people.push({number,name:norm(r[col.name]),district:col.district<0?"":norm(r[col.district]),branch:col.branch<0?"":norm(r[col.branch])});
+      people.push({number,name:col.name<0?"":norm(r[col.name]),district:col.district<0?"":norm(r[col.district]),branch:col.branch<0?"":norm(r[col.branch])});
     });
     if(!people.length)throw Error("名單中沒有資料。");
     return people;

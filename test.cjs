@@ -166,7 +166,10 @@ test("名單匯入：辨識欄位、全形與前置零，拒絕重複與缺欄",
  // 分會、督導區可以空白，也可以沒有這一欄；欄名寫「會議編號」也可以
  assert.deepEqual(B.rosterFromRows([["摸彩號碼","姓名","分會"],["TW00001","甲",""],["TW00002","乙","台北"]]).map(p=>[p.number,p.name,p.district,p.branch]),[["TW00001","甲","",""],["TW00002","乙","","台北"]]);
  assert.deepEqual(B.rosterFromRows([["會議編號","姓名"],["TW00003","丙"]]).map(p=>[p.number,p.branch]),[["TW00003",""]]);
- assert.throws(()=>B.rosterFromRows([["摸彩號碼","分會"],["TW00003","台北"]]),/姓名/);
+ // 只有摸彩號碼必填
+ assert.deepEqual(B.rosterFromRows([["摸彩號碼","分會"],["TW00003","台北"]]).map(p=>[p.number,p.name,p.branch]),[["TW00003","","台北"]]);
+ assert.deepEqual(B.rosterFromRows([["摸彩號碼"],["TW00004"],["TW00005"]]).map(p=>[p.number,p.name,p.district,p.branch]),[["TW00004","","",""],["TW00005","","",""]]);
+ assert.throws(()=>B.rosterFromRows([["姓名","分會"],["甲","台北"]]),/摸彩號碼/);
  assert.throws(()=>B.rosterFromRows([["抽獎號碼","姓名","督導區","分會"],[7,"a","",""],["0007","b","",""]]),/重複/);
  assert.equal(B.rosterFromRows([["抽獎號碼","姓名"],[7,"a"]])[0].branch,"");
  assert.throws(()=>B.rosterFromRows([["抽獎號碼","姓名","督導區","分會"],["12A","a","",""]]),/無效/);
